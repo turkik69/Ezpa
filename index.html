@@ -3469,7 +3469,11 @@ function officialPlayerRatings(archive, current, roster) {
   if (current && current.isOfficial !== false) {
     apply({ ratingMatches:completedRatingMatches(current) }, true);
   }
+  const officialIds = new Set(roster
+    .filter(m => m.is_core === true && m.is_guest !== true)
+    .map(m => m.id));
   return [...people.values()]
+    .filter(p => officialIds.has(p.id))
     .map(p => ({ ...p, ...ratingFor(p.history), appearances:p.history.length }))
     .sort((a,b) => b.rating - a.rating || b.w - a.w || a.name.localeCompare(b.name, "ar"));
 }
@@ -3502,7 +3506,7 @@ function playerRatingsPageHtml() {
     </div>`;
   }).join("");
   return `<div class="card rating-page">
-    <div class="rating-hero"><div><span class="rating-kicker">البطولات الرسمية فقط</span>
+    <div class="rating-hero"><div><span class="rating-kicker">اللاعبون الأساسيون · البطولات الرسمية فقط</span>
       <h2>تصنيف اللاعبين</h2>
       <p>مستوى كل لاعب يتحرك مع نتائج مبارياته؛ الفوز يرفعه والخسارة تخفضه. تتحدث القائمة فور اكتمال نتيجة المباراة.</p></div>
       <div class="rating-hero-count"><strong>${ratings.length}</strong><span>لاعب مصنّف</span></div>
@@ -3514,7 +3518,7 @@ function playerRatingsPageHtml() {
     <div class="rating-method">
       <strong>طريقة الحساب</strong>
       <p>يبدأ الجميع من 1000 نقطة. تُحسب الانتصارات والخسائر في آخر 10 مشاركات رسمية، مع وزن أولي يمنع قفزة كبيرة من مباراة واحدة. التعادل لا يضيف فوزًا أو خسارة. المستويات: مبتدئ أقل من 950، متوسط حتى 1049، متقدم حتى 1084، ثم نخبة.</p>
-      <p>تفاصيل مباريات الأدوار الإقصائية في بعض البطولات القديمة لم تكن محفوظة؛ تُحتسب لها نتائج المجموعات الموثقة فقط. من الآن تُحفظ جميع نتائج المباريات الرسمية، بما فيها الأدوار الإقصائية. الوديات لا تدخل في الحساب.</p>
+      <p>تفاصيل مباريات الأدوار الإقصائية في بعض البطولات القديمة لم تكن محفوظة؛ تُحتسب لها نتائج المجموعات الموثقة فقط. من الآن تُحفظ جميع نتائج المباريات الرسمية، بما فيها الأدوار الإقصائية. الوديات والضيوف واللاعبون المؤقتون لا يدخلون في التصنيف.</p>
     </div>
   </div>`;
 }

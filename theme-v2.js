@@ -16,6 +16,7 @@
     let detected = 'members';
     if (text.includes('البطولة')) detected = 'tournament';
     else if (text.includes('التصنيفات')) detected = 'stats';
+    else if (text.includes('تصنيف اللاعبين')) detected = 'ratings';
     else if (text.includes('ودية')) detected = 'friendly';
     else if (document.querySelector('.profile-page-card') && !active) detected = 'profile';
     document.body.dataset.ezbaView = detected;

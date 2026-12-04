@@ -569,6 +569,54 @@
     table.score-table th:nth-child(2), table.score-table td:nth-child(2) { width:24%; }
     .bye-note { font-size:10px; }
   }
+
+  body[data-ezba-view="ratings"] { --page-accent:#e4c06e; --page-accent2:#49d7a6; }
+  /* Official player performance and levels */
+  .rating-page { padding:18px; }
+  .rating-hero { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;
+    padding:22px; border:1px solid rgba(201,162,75,.28); border-radius:18px;
+    background:linear-gradient(130deg,#162e50,#10213b 65%,#253755); }
+  .rating-kicker { color:#e4c06e; font-size:12px; font-weight:800; }
+  .rating-hero h2 { color:#f2eee3; font-size:25px; margin:7px 0; font-weight:900; }
+  .rating-hero p { color:rgba(242,238,227,.75); font-size:13px; line-height:1.7; max-width:610px; }
+  .rating-hero-count { min-width:104px; text-align:center; padding:12px; border-radius:14px;
+    background:rgba(201,162,75,.11); border:1px solid rgba(201,162,75,.22); }
+  .rating-hero-count strong { display:block; color:#f7d36b; font-size:29px; font-weight:900; }
+  .rating-hero-count span { color:#f2eee3; font-size:11px; }
+  .rating-summary { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; color:#e4c06e; font-size:12px; font-weight:800; }
+  .rating-summary span { background:rgba(201,162,75,.1); border-radius:20px; padding:7px 10px; }
+  .rating-list { display:grid; gap:8px; }
+  .rating-row { min-width:0; display:grid; grid-template-columns:30px 44px minmax(0,1fr) 92px; align-items:center;
+    gap:10px; padding:11px 13px; background:#122a4d; border:1px solid #274465; border-radius:13px; }
+  .rating-position { color:#e4c06e; font-size:16px; font-weight:900; text-align:center; }
+  .rating-avatar { width:42px; height:42px; border-radius:50%; background:#1e3a63; color:#e4c06e;
+    display:grid; place-items:center; font-weight:900; overflow:hidden; }
+  .rating-avatar img { max-width:34px; max-height:34px; object-fit:contain; }
+  .rating-person { min-width:0; }
+  .rating-person strong { display:block; font-size:15px; color:#f2eee3; overflow-wrap:anywhere; }
+  .rating-person small { display:block; color:rgba(242,238,227,.65); font-size:11px; line-height:1.4; margin-top:4px; }
+  .rating-result { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  .rating-result strong { color:#f7d36b; font-size:20px; font-weight:900; }
+  .rating-result small { font-size:10px; color:rgba(242,238,227,.6); white-space:nowrap; }
+  .rating-result small.up { color:#49d7a6; }.rating-result small.down { color:#ff8585; }
+  .rating-level { font-size:10px; font-weight:800; padding:3px 8px; border-radius:99px; background:#35516b; color:#e8f2ff; }
+  .rating-level.rookie { background:#614452; color:#ffd2d9; }
+  .rating-level.advanced { background:#315847; color:#b2f4d3; }
+  .rating-level.elite { background:#635025; color:#ffdf84; }
+  .rating-method { margin-top:16px; padding:15px; border:1px solid #274465; border-radius:13px; color:rgba(242,238,227,.72); }
+  .rating-method strong { display:block; color:#e4c06e; font-size:13px; margin-bottom:6px; }
+  .rating-method p { font-size:11.5px; line-height:1.75; margin-top:5px; }
+  @media(max-width:480px) {
+    .rating-page { padding:9px; }
+    .rating-hero { padding:15px; }
+    .rating-hero h2 { font-size:21px; }
+    .rating-hero-count { min-width:80px; }
+    .rating-row { grid-template-columns:22px 34px minmax(0,1fr) 72px; gap:6px; padding:9px 6px; }
+    .rating-avatar { width:34px; height:34px; }.rating-avatar img { max-width:28px; max-height:28px; }
+    .rating-person strong { font-size:12px; }.rating-person small { font-size:9px; }
+    .rating-result strong { font-size:17px; }.rating-result small { font-size:9px; }
+  }
+
 </style>
 <link rel="stylesheet" href="theme-v2.css?v=23">
 </head>
@@ -1321,7 +1369,7 @@ let predictions = []; // [{id, tournament_id, member_id, member_name, predicted_
 let predictionDraft = null; // null | { finalists:[], champion:null }
 let backupsListState = null; // null (not loaded yet) | { loading, backups:[], error }
 let loaded = false;
-let view = "members"; // "tournament" | "members" | "stats"
+let view = "members"; // "tournament" | "members" | "stats" | "ratings"
 let wheelUi = { rotation: 0, spinning: false, lastWinner: null };
 // Draft values for the "add member" form. Tracked here (not just left in the
 // DOM) so that any re-render — even one that legitimately happens between
@@ -2206,6 +2254,7 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
     runnerUp: runnerUp?.name || null,
     semifinalists: semifinalistsOut.map(p => p?.name).filter(Boolean),
     players: finalStandingsAll,
+    ratingMatches: completedRatingMatches(cur),
     promotedNames: cur.promotedNames || [],
     promotedGroupA: cur.promotedGroupA || null,
     promotedGroupB: cur.promotedGroupB || null,
@@ -3330,6 +3379,144 @@ function computeHistoricalStats(archive) {
     mostFinalAppearances: topBy("finalAppearances"),
     leastPromotions,
   };
+}
+
+
+function completedRatingMatches(cur) {
+  if (!cur) return [];
+  const found = [];
+  const add = (m, kind) => {
+    if (!m || !m.a?.id || !m.b?.id ||
+        !Number.isFinite(m.scoreA) || !Number.isFinite(m.scoreB)) return;
+    if (kind === "knockout" && m.scoreA === m.scoreB &&
+        (!Number.isFinite(m.penA) || !Number.isFinite(m.penB) || m.penA === m.penB)) return;
+    found.push({
+      id:m.id || "final", kind,
+      a:{ id:m.a.id, name:m.a.name }, b:{ id:m.b.id, name:m.b.name },
+      scoreA:m.scoreA, scoreB:m.scoreB, penA:m.penA ?? null, penB:m.penB ?? null,
+    });
+  };
+  (cur.matchesA || []).forEach(m => add(m, "group"));
+  (cur.matchesB || []).forEach(m => add(m, "group"));
+  (cur.singleMatches || []).forEach(m => add(m, "group"));
+  if (cur.semis) [cur.semis.m1, cur.semis.m2].forEach(m => add(m, "knockout"));
+  if (cur.final) add(cur.final, "knockout");
+  if (cur.cupBracket?.matches) cur.cupBracket.matches.forEach(m => {
+    add({ ...m, ...getCupMatchPlayers(cur.cupBracket, m) }, "knockout");
+  });
+  return found;
+}
+
+function ratedResults(entry) {
+  const results = new Map();
+  const ensure = p => {
+    const key = p.id || "name:" + p.name;
+    if (!results.has(key)) results.set(key, { id:key, name:p.name, w:0, d:0, l:0 });
+    return results.get(key);
+  };
+  if (Array.isArray(entry.ratingMatches)) {
+    entry.ratingMatches.forEach(m => {
+      if (!m.a?.name || !m.b?.name || !Number.isFinite(m.scoreA) || !Number.isFinite(m.scoreB)) return;
+      let outcome = Math.sign(m.scoreA - m.scoreB);
+      if (outcome === 0 && m.kind === "knockout") {
+        if (!Number.isFinite(m.penA) || !Number.isFinite(m.penB) || m.penA === m.penB) return;
+        outcome = Math.sign(m.penA - m.penB);
+      }
+      const a = ensure(m.a), b = ensure(m.b);
+      if (outcome > 0) { a.w++; b.l++; }
+      else if (outcome < 0) { a.l++; b.w++; }
+      else { a.d++; b.d++; }
+    });
+  } else {
+    // Old archives retain group totals; old cup matches cannot be reconstructed.
+    (entry.players || []).forEach(p => {
+      if (!p.name) return;
+      const row = ensure(p);
+      row.w += Number(p.w) || 0;
+      row.d += Number(p.d) || 0;
+      row.l += Number(p.l) || 0;
+    });
+  }
+  return [...results.values()].filter(r => r.w + r.d + r.l > 0);
+}
+
+function officialPlayerRatings(archive, current, roster) {
+  const people = new Map();
+  const memberById = new Map(roster.map(m => [m.id, m]));
+  const ratingFor = history => {
+    const recent = history.slice(-10);
+    const w = recent.reduce((n, x) => n + x.w, 0);
+    const d = recent.reduce((n, x) => n + x.d, 0);
+    const l = recent.reduce((n, x) => n + x.l, 0);
+    const played = w + d + l;
+    return { rating:1000 + Math.round(300 * (w - l) / (8 + played)), w, d, l, played };
+  };
+  const apply = (entry, live) => {
+    ratedResults(entry).forEach(result => {
+      let person = people.get(result.id);
+      if (!person) {
+        person = { id:result.id, name:result.name, history:[], delta:0, live:false };
+        people.set(result.id, person);
+      }
+      const before = ratingFor(person.history).rating;
+      person.history.push(result);
+      person.name = memberById.get(result.id)?.name || result.name;
+      person.delta = ratingFor(person.history).rating - before;
+      person.live = live;
+    });
+  };
+  (archive || []).filter(t => t.isOfficial !== false).forEach(t => apply(t, false));
+  if (current && current.isOfficial !== false) {
+    apply({ ratingMatches:completedRatingMatches(current) }, true);
+  }
+  return [...people.values()]
+    .map(p => ({ ...p, ...ratingFor(p.history), appearances:p.history.length }))
+    .sort((a,b) => b.rating - a.rating || b.w - a.w || a.name.localeCompare(b.name, "ar"));
+}
+
+function playerLevelForRating(rating) {
+  if (rating < 950) return { name:"مبتدئ", tone:"rookie" };
+  if (rating < 1050) return { name:"متوسط", tone:"regular" };
+  if (rating < 1085) return { name:"متقدم", tone:"advanced" };
+  return { name:"نخبة", tone:"elite" };
+}
+
+function playerRatingsPageHtml() {
+  const officialArchive = (appState.archive || []).filter(t => t.isOfficial !== false);
+  const ratings = officialPlayerRatings(officialArchive, appState.current, members);
+  const live = !!appState.current && appState.current.isOfficial !== false &&
+    completedRatingMatches(appState.current).length > 0;
+  const rows = ratings.map((p, i) => {
+    const level = playerLevelForRating(p.rating);
+    const member = members.find(m => m.id === p.id);
+    const delta = p.delta > 0 ? "+" + p.delta : String(p.delta);
+    return `<div class="rating-row">
+      <span class="rating-position">${i + 1}</span>
+      <span class="rating-avatar">${member ? clubLogoHtml(member.club, "club-logo-sm") : escapeHtml(p.name.charAt(0))}</span>
+      <div class="rating-person"><strong>${coloredNameHtml(p.name)}</strong>
+        <small>${p.w} فوز · ${p.d} تعادل · ${p.l} خسارة في آخر ${Math.min(p.appearances, 10)} مشاركات</small></div>
+      <div class="rating-result"><strong>${p.rating}</strong>
+        <span class="rating-level ${level.tone}">${level.name}</span>
+        <small class="${p.delta > 0 ? "up" : p.delta < 0 ? "down" : ""}">${p.delta > 0 ? "↑" : p.delta < 0 ? "↓" : "—"} ${p.delta ? delta : "0"} ${p.live ? "الآن" : "آخر مشاركة"}</small>
+      </div>
+    </div>`;
+  }).join("");
+  return `<div class="card rating-page">
+    <div class="rating-hero"><div><span class="rating-kicker">البطولات الرسمية فقط</span>
+      <h2>تصنيف اللاعبين</h2>
+      <p>مستوى كل لاعب يتحرك مع نتائج مبارياته؛ الفوز يرفعه والخسارة تخفضه. تتحدث القائمة فور اكتمال نتيجة المباراة.</p></div>
+      <div class="rating-hero-count"><strong>${ratings.length}</strong><span>لاعب مصنّف</span></div>
+    </div>
+    <div class="rating-summary"><span>${officialArchive.length} بطولة رسمية مؤرشفة</span>
+      <span>${live ? "● تحديث مباشر من البطولة الحالية" : "● وفق آخر النتائج الرسمية"}</span></div>
+    ${ratings.length ? `<div class="rating-list">${rows}</div>` :
+      `<div class="empty-note">لم تُسجّل نتائج مباريات رسمية بعد. يبدأ التصنيف عند اكتمال أول نتيجة.</div>`}
+    <div class="rating-method">
+      <strong>طريقة الحساب</strong>
+      <p>يبدأ الجميع من 1000 نقطة. تُحسب الانتصارات والخسائر في آخر 10 مشاركات رسمية، مع وزن أولي يمنع قفزة كبيرة من مباراة واحدة. التعادل لا يضيف فوزًا أو خسارة. المستويات: مبتدئ أقل من 950، متوسط حتى 1049، متقدم حتى 1084، ثم نخبة.</p>
+      <p>تفاصيل مباريات الأدوار الإقصائية في بعض البطولات القديمة لم تكن محفوظة؛ تُحتسب لها نتائج المجموعات الموثقة فقط. من الآن تُحفظ جميع نتائج المباريات الرسمية، بما فيها الأدوار الإقصائية. الوديات لا تدخل في الحساب.</p>
+    </div>
+  </div>`;
 }
 
 // ============ Render: Members Stage ============
@@ -4828,6 +5015,7 @@ function render() {
       <button class="tab-btn ${view==='members'?'active':''}" onclick="setView('members')">قائمة الأعضاء</button>
       <button class="tab-btn ${view==='tournament'?'active':''}" onclick="setView('tournament')">البطولة الحالية</button>
       <button class="tab-btn ${view==='stats'?'active':''}" onclick="setView('stats')">التصنيفات التاريخية</button>
+      <button class="tab-btn ${view==='ratings'?'active':''}" onclick="setView('ratings')">تصنيف اللاعبين</button>
       <button class="tab-btn ${view==='friendly'?'active':''}" onclick="setView('friendly')">ودية</button>
     </div>
     <div class="layout">
@@ -4835,6 +5023,7 @@ function render() {
         ${view === "members" ? membersStageHtml() : ""}
         ${view === "tournament" ? tournamentFlowHtml() : ""}
         ${view === "stats" ? statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
+        ${view === "ratings" ? playerRatingsPageHtml() : ""}
         ${view === "friendly" ? friendlyTournamentsPageHtml() : ""}
         ${view === "profile" ? profilePageHtml() : ""}
       </main>
@@ -4913,6 +5102,6 @@ document.addEventListener("touchmove", (e) => {
 
 init();
 </script>
-<script src="theme-v2.js?v=21"></script>
+<script src="theme-v2.js?v=22"></script>
 </body>
 </html>

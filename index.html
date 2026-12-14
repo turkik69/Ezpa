@@ -665,6 +665,7 @@
 .friday-celebration-btn{margin-top:12px;min-height:42px}
 @media(max-width:430px){.friday-grid{grid-template-columns:1fr}.friday-grid article{padding:.72rem}}
 </style>
+<link rel="stylesheet" href="matchday-v1.css?v=night-20261214">
 </head>
 <body>
   <div class="floodlight-glow"></div>
@@ -674,6 +675,7 @@
 <script src="shield-v1.js?v=extra-20261214"></script>
 <script src="champions-v1.js?v=club-20261214a"></script>
 <script src="friday-awards-v1.js?v=friday-20261214a"></script>
+<script src="matchday-v1.js?v=night-20261214"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -2021,6 +2023,11 @@ const syncBadge = document.getElementById("syncBadge");
 // never overwrites a change the user just made before it's confirmed saved.
 let pendingWrites = 0;
 
+function trackMatchday() {
+  try { window.EzpaMatchday?.observe(appState.current, view, strictMatchdayCupPlayers, TROPHY_IMAGE); }
+  catch (error) { console.warn("Matchday presentation skipped", error); }
+}
+
 async function persist(next) {
   // Increment BEFORE anything else (including render()) so there is zero
   // window where a concurrent pollLoad() tick could see pendingWrites === 0
@@ -2031,6 +2038,7 @@ async function persist(next) {
   syncBadge.textContent = "جارِ الحفظ...";
   try {
     await saveState(next);
+    if (next === appState) trackMatchday();
     syncBadge.textContent = "متصل ✓ آخر تحديث: " + new Date().toLocaleTimeString("ar");
   } catch (e) {
     console.error(e);
@@ -2094,7 +2102,10 @@ async function init() {
   await pollLoad();
   loaded = true;
   findFridayHash();
+  const showMatchdayDemo = location.hash === "#matchday-preview" && !!window.EzpaMatchday;
+  if (showMatchdayDemo) view = "tournament";
   render();
+  if (showMatchdayDemo) window.openMatchdayPreview();
   setInterval(pollLoad, 4000);
   registerServiceWorker(); // fire-and-forget; needed before any push subscription can work
 }
@@ -2359,7 +2370,15 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
       ? `👑 الملك بطل ${cur.name}${officialTag}`
       : `👑 بطل ${cur.name}${officialTag}`;
     sendPushNotification(pushTitle, bodyText);
-    celebration = { championName: champion.name, runnerUpName: runnerUp?.name || null, tournamentName: cur.name, fridayKey };
+    let matchdayScore = "";
+    try {
+      if (window.EzpaMatchday) {
+        window.EzpaMatchday.dismiss();
+        const finalScoreMatch = cur.final || cur.cupBracket?.matches?.find(m=>m.round===cur.cupBracket.totalRounds);
+        matchdayScore = window.EzpaMatchday.scoreFor(finalScoreMatch);
+      }
+    } catch {}
+    celebration = { championName: champion.name, runnerUpName: runnerUp?.name || null, tournamentName: cur.name, fridayKey, matchdayScore };
     render();
     playChampionFanfare();
   }
@@ -2483,6 +2502,7 @@ function wheelOutput(ctx) {
 }
 
 function playTick(volume) {
+  if (window.EzpaMatchday?.muted()) return;
   try {
     const ctx = getAudioCtx();
     const output = wheelOutput(ctx);
@@ -2507,6 +2527,7 @@ function playTick(volume) {
 }
 
 function playLandThud() {
+  if (window.EzpaMatchday?.muted()) return;
   try {
     const ctx = getAudioCtx();
     const output = wheelOutput(ctx);
@@ -2580,6 +2601,7 @@ function playFanfareDrumHit(ctx, startTime, volume) {
 }
 
 function playChampionFanfare() {
+  if (window.EzpaMatchday?.muted()) return;
   try {
     const ctx = getAudioCtx();
     const t0 = ctx.currentTime + 0.05;
@@ -2696,6 +2718,7 @@ function spinWheel() {
     await updateCurrent({ wheelOrder: folded.wheelOrder, remaining: folded.remaining, seededRunnerUp: folded.seededRunnerUp });
     wheelUi.spinning = false;
     render();
+    try { window.EzpaMatchday?.locked(appState.current, winner, view); } catch {}
     playLandThud();
   });
 }
@@ -3240,6 +3263,18 @@ function getCupMatchPlayers(bracket, match) {
     a: resolveSide(match, "a", "aFromMatchId"),
     b: resolveSide(match, "b", "bFromMatchId"),
   };
+}
+
+// Presentation should not count a TBD feeder as a bye. Real byes are first-round slots only.
+function strictMatchdayCupPlayers(bracket, match) {
+  const feederWinner = id => {
+    const m = bracket.matches.find(item => item.id === id);
+    if (!m) return null;
+    const {a,b} = strictMatchdayCupPlayers(bracket, m);
+    return a && (b || m.round === 1) ? resolveKnockoutWinner({...m,a,b}) : null;
+  };
+  return match.round === 1 ? {a:match.a,b:match.b} :
+    {a:feederWinner(match.aFromMatchId),b:feederWinner(match.bFromMatchId)};
 }
 
 function doUpdateCupField(matchId, field, value) {
@@ -5377,15 +5412,17 @@ window.addEventListener("hashchange",()=>{if(findFridayHash())render();});
 
 function celebrationHtml() {
   if (!celebration) return "";
-  const { championName, runnerUpName, tournamentName, fridayKey } = celebration;
+  const { championName, runnerUpName, tournamentName, fridayKey, matchdayScore } = celebration;
+  const matchday = !!window.EzpaMatchday;
   return `
-  <div class="celebration-overlay" id="celebrationOverlay">
+  <div class="celebration-overlay ${matchday ? "ezfx-crowned" : ""}" id="celebrationOverlay">
     <canvas id="celebrationCanvas" class="celebration-canvas"></canvas>
     <div class="celebration-content">
       <div class="celebration-tournament">${escapeHtml(tournamentName)}</div>
-      <div class="celebration-crown" aria-hidden="true"></div>
+      ${matchday ? `<img class="ezfx-lifted-cup" src="${TROPHY_IMAGE}" alt="">` : `<div class="celebration-crown" aria-hidden="true"></div>`}
       <div class="celebration-champion-label">البطل</div>
       <div class="celebration-champion-name">${coloredNameHtml(championName)}</div>
+      ${matchdayScore ? `<p class="ezfx-celebration-score" dir="ltr">${escapeHtml(matchdayScore)}</p>` : ""}
       ${runnerUpName ? `<div class="celebration-runnerup"><span class="runnerup-medal-3d" aria-hidden="true"></span><span>الوصيف: ${coloredNameHtml(runnerUpName)}</span></div>` : ""}
       ${fridayKey ? `<button class="cta-btn friday-celebration-btn" type="button" onclick="openFridayAwards('${fridayKey}')">جوائز الجمعة</button>` : ""}
       <button class="celebration-close-btn" onclick="closeCelebration()">إغلاق ✕</button>
@@ -5405,9 +5442,11 @@ window.closeCelebration = function() {
 let celebrationAnimHandle = null;
 let celebrationAnimRunningFor = null; // tracks which celebration instance is currently animating
 function startCelebrationAnimation() {
+  if (window.EzpaMatchday && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const canvas = document.getElementById("celebrationCanvas");
   if (!canvas) return;
   if (celebrationAnimHandle) cancelAnimationFrame(celebrationAnimHandle);
+  if (typeof celebrationAnimRunningFor === "function") celebrationAnimRunningFor();
 
   const ctx = canvas.getContext("2d");
   function resize() {
@@ -5416,6 +5455,7 @@ function startCelebrationAnimation() {
   }
   resize();
   window.addEventListener("resize", resize);
+  celebrationAnimRunningFor = () => window.removeEventListener("resize", resize);
 
   const colors = ["#E4C06E", "#C9A24B", "#F2EEE3", "#5ABE8C", "#5A96E6", "#D13F35"];
   const particles = [];
@@ -5469,7 +5509,7 @@ function startCelebrationAnimation() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // launch a new firework burst roughly every 550ms for the first 4.5s
-    if (elapsed - lastFireworkAt > 550 && elapsed < 4500) {
+    if (!window.EzpaMatchday && elapsed - lastFireworkAt > 550 && elapsed < 4500) {
       lastFireworkAt = elapsed;
       spawnFirework(
         canvas.width * (0.2 + Math.random() * 0.6),
@@ -5477,7 +5517,7 @@ function startCelebrationAnimation() {
       );
     }
     // steady confetti fall throughout
-    if (elapsed < 8000 && Math.random() < 0.9) spawnConfettiBatch();
+    if (elapsed < (window.EzpaMatchday ? 3500 : 8000) && Math.random() < (window.EzpaMatchday ? 0.35 : 0.9)) spawnConfettiBatch();
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -5506,7 +5546,7 @@ function startCelebrationAnimation() {
     }
     ctx.globalAlpha = 1;
 
-    if (elapsed < 9000 && celebration) {
+    if (elapsed < (window.EzpaMatchday ? 5400 : 9000) && celebration) {
       celebrationAnimHandle = requestAnimationFrame(frame);
     } else {
       window.removeEventListener("resize", resize);
@@ -5554,7 +5594,7 @@ function render() {
     <div class="layout">
       <main>
         ${view === "members" ? membersStageHtml() : ""}
-        ${view === "tournament" ? tournamentFlowHtml() : ""}
+        ${view === "tournament" ? `${window.EzpaMatchday ? `<div class="ezfx-entry"><button class="ezfx-btn" type="button" onclick="openMatchdayPreview()">جرّب مؤثرات البطولة</button><button class="ezfx-btn" data-ezfx-sound type="button" onclick="window.EzpaMatchday.toggleSound()"></button></div>` : ""}${tournamentFlowHtml()}` : ""}
         ${view === "stats" ? fridayAwardsHtml() + statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
         ${view === "ratings" ? playerRatingsPageHtml() : ""}
         ${view === "friendly" ? friendlyTournamentsPageHtml() : ""}
@@ -5571,6 +5611,8 @@ function render() {
     if (newModalBox) newModalBox.scrollTop = savedScrollTop;
   }
   if (celebration) startCelebrationAnimation();
+  window.EzpaMatchday?.audioButtons();
+  if (!pendingWrites) trackMatchday();
 }
 
 // ============ UI event handlers exposed globally ============
@@ -5589,6 +5631,7 @@ window.setView = function(v) {
   render();
 };
 window.goBack = goBack;
+window.openMatchdayPreview = () => window.EzpaMatchday?.preview(TROPHY_IMAGE);
 window.startNewTournament = startNewTournament; // available to everyone, no login required
 window.spinWheel = spinWheel; // available to everyone, no login required
 window.proceedToGroups = proceedToGroups; // continuation of the open wheel step, available to everyone

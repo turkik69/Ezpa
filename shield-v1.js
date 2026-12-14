@@ -42,7 +42,7 @@
   }
   function playIn(a,b,uid){
     if(a.length<3||b.length<3)return null;
-    return {leaders:{a:a[0],b:b[0]},m1:fixture(a[1],b[2],"MAX 1",uid()),m2:fixture(b[1],a[2],"MAX 2",uid())};
+    return {leaders:{a:a[0],b:b[0]},m1:{...fixture(a[1],b[2],"MAX 1",uid()),extraA:null,extraB:null},m2:{...fixture(b[1],a[2],"MAX 2",uid()),extraA:null,extraB:null}};
   }
   function semis(stage,winnerOf,uid){
     if(!stage)return null;const left=winnerOf(stage.m1),right=winnerOf(stage.m2);
@@ -52,14 +52,31 @@
   function nowOnScreens(a,b){
     return [a.find(m=>!complete(m))||null,b.find(m=>!complete(m))||null];
   }
+  function usesExtra(m){
+    return !!m && Object.prototype.hasOwnProperty.call(m,"extraA");
+  }
+  function effective(m){
+    if(!complete(m))return null;
+    if(!usesExtra(m)||m.scoreA!==m.scoreB)return m;
+    if(!Number.isInteger(m.extraA)||!Number.isInteger(m.extraB))return null;
+    return {...m, scoreA:m.scoreA+m.extraA, scoreB:m.scoreB+m.extraB};
+  }
+  function winner(m,resolve){
+    const match=effective(m);
+    return match ? resolve(match) : null;
+  }
   function result(values){
     const nums=values.map(v=>typeof v==="string"&&/^\d{1,2}$/.test(v)?Number(v):NaN);
-    const [a,b,pa,pb]=nums;
+    const [a,b,ea,eb,pa,pb]=nums;
     if(!Number.isInteger(a)||!Number.isInteger(b))return null;
-    if(a===b&&(!Number.isInteger(pa)||!Number.isInteger(pb)||pa===pb))return null;
-    return {scoreA:a,scoreB:b,penA:a===b?pa:null,penB:a===b?pb:null};
+    if(a!==b)return {scoreA:a,scoreB:b,extraA:null,extraB:null,penA:null,penB:null};
+    if(!Number.isInteger(ea)||!Number.isInteger(eb))return null;
+    if(ea!==eb)return {scoreA:a,scoreB:b,extraA:ea,extraB:eb,penA:null,penB:null};
+    if(!Number.isInteger(pa)||!Number.isInteger(pb)||pa===pb)return null;
+    return {scoreA:a,scoreB:b,extraA:ea,extraB:eb,penA:pa,penB:pb};
   }
-  const rules=Object.freeze({complete,rank,playIn,semis,nowOnScreens,result});
+  const rules=Object.freeze({complete,rank,playIn,semis,nowOnScreens,result,usesExtra,effective,winner});
   if(typeof module!=="undefined"&&module.exports)module.exports=rules;
   else root.EzpaShield=rules;
 })(typeof window!=="undefined"?window:{});
+

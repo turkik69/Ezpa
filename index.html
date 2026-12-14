@@ -631,7 +631,7 @@
 .shield-stage h2{margin:.2rem 0 .35rem;font-size:1.65rem}.shield-leaders{border-radius:12px;background:#182f35;padding:.7rem;margin:.8rem 0;color:#e6f4ee}
 .shield-qualify{align-items:stretch}.shield-channel{align-self:flex-start}.shield-versus{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.3rem;margin:.4rem 0;text-align:center}.shield-versus>div{min-width:0}.shield-versus small{color:#cfd6e2}
 .shield-score-line{display:flex;justify-content:center;align-items:center;gap:.4rem;direction:rtl}.shield-score-line input{width:3.1rem;min-height:42px;background:#0d192b;color:#fff;text-align:center;font-size:16px;border:1px solid #8796b1;border-radius:8px;padding:.25rem;direction:ltr}
-.shield-pen-fields[hidden]{display:none!important}.shield-qualify form p{color:#d8e5f5;font-size:.8rem;text-align:center;margin:.4rem 0}.shield-qualify .shield-error{color:#ffd3a0}.shield-save,.shield-advance{width:100%;margin-top:.55rem}.shield-winner{color:#adf3bb;font-weight:800;text-align:center}.shield-score-read{text-align:center}.shield-draws{margin:.75rem 0;color:#ebd9ad}.shield-draws p{margin:.35rem 0}
+.shield-pen-fields[hidden],.shield-extra-fields[hidden]{display:none!important}.shield-qualify form p{color:#d8e5f5;font-size:.8rem;text-align:center;margin:.4rem 0}.shield-qualify .shield-error{color:#ffd3a0}.shield-save,.shield-advance{width:100%;margin-top:.55rem}.shield-winner{color:#adf3bb;font-weight:800;text-align:center}.shield-score-read{text-align:center}.shield-draws{margin:.75rem 0;color:#ebd9ad}.shield-draws p{margin:.35rem 0}
 @media(max-width:420px){.shield-screen{padding:.57rem}.shield-pair{gap:.42rem}.shield-qualify .player-identity.compact{gap:2px;flex-direction:column}.shield-qualify .club-logo-sm{width:19px!important;height:19px!important}}
 </style>
 </head>
@@ -640,7 +640,7 @@
   <div id="app"></div>
   <div class="sync-badge" id="syncBadge">جارِ الاتصال...</div>
   <div id="pdfExportArea" class="pdf-export-area"></div>
-<script src="shield-v1.js?v=shield-3d3825fa"></script>
+<script src="shield-v1.js?v=extra-20261214"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -3420,7 +3420,7 @@ function completedRatingMatches(cur) {
   (cur.matchesA || []).forEach(m => add(m, "group"));
   (cur.matchesB || []).forEach(m => add(m, "group"));
   (cur.singleMatches || []).forEach(m => add(m, "group"));
-  if (cur.shieldPlayIn) [cur.shieldPlayIn.m1, cur.shieldPlayIn.m2].forEach(m => add(m, "knockout"));
+  if (cur.shieldPlayIn) [cur.shieldPlayIn.m1, cur.shieldPlayIn.m2].forEach(m => add(typeof EzpaShield === "undefined" ? m : EzpaShield.effective(m), "knockout"));
   if (cur.semis) [cur.semis.m1, cur.semis.m2].forEach(m => add(m, "knockout"));
   if (cur.final) add(cur.final, "knockout");
   if (cur.cupBracket?.matches) cur.cupBracket.matches.forEach(m => {
@@ -4474,9 +4474,9 @@ function shieldScoreBox(e, key, tournamentId) {
   e.preventDefault();
   const form = e.currentTarget;
   const preset = new FormData(form);
-  const picked = EzpaShield.result(["scoreA","scoreB","penA","penB"].map(k => preset.get(k)));
+  const picked = EzpaShield.result(["scoreA","scoreB","extraA","extraB","penA","penB"].map(k => preset.get(k)));
   if (!picked) {
-    form.querySelector("[role=alert]").textContent = "أدخل نتيجة المباراة، وإذا تعادلت أدخل ترجيحًا يحسم الفائز.";
+    form.querySelector("[role=alert]").textContent = "أدخل نتيجة الوقت الأصلي ثم أهداف الأشواط الإضافية إذا تعادلتما. إذا استمر التعادل، أدخل نتيجة ترجيح حاسمة.";
     return;
   }
   requirePermission("admin", () => {
@@ -4495,14 +4495,18 @@ function shieldScoreBox(e, key, tournamentId) {
 function shieldTogglePens(form) {
   const a = form.elements.scoreA.value, b = form.elements.scoreB.value;
   const drawn = a !== "" && b !== "" && Number(a) === Number(b);
-  form.querySelector(".shield-pen-fields").hidden = !drawn;
-  form.elements.penA.disabled = !drawn; form.elements.penB.disabled = !drawn;
+  const ea = form.elements.extraA.value, eb = form.elements.extraB.value;
+  const afterExtra = drawn && ea !== "" && eb !== "" && Number(ea) === Number(eb);
+  form.querySelector(".shield-extra-fields").hidden = !drawn;
+  form.elements.extraA.disabled = !drawn; form.elements.extraB.disabled = !drawn;
+  form.querySelector(".shield-pen-fields").hidden = !afterExtra;
+  form.elements.penA.disabled = !afterExtra; form.elements.penB.disabled = !afterExtra;
 }
 
 function shieldAdvanceToSemis() {
   const cur = appState.current;
   if (!cur?.shieldFormat || cur.stage !== "shieldPlayIn" || pendingWrites) return;
-  const semis = EzpaShield.semis(cur.shieldPlayIn, resolveKnockoutWinner, uid);
+  const semis = EzpaShield.semis(cur.shieldPlayIn, m => EzpaShield.winner(m, resolveKnockoutWinner), uid);
   if (!semis) return;
   const promoted = [semis.m1.a,semis.m1.b,semis.m2.a,semis.m2.b];
   const idsA = new Set(cur.groupA.map(p => p.id));
@@ -4530,10 +4534,13 @@ function shieldWatchHtml(cur) {
 
 function shieldPlayInHtml(cur) {
   const s = cur.shieldPlayIn;
-  const both = resolveKnockoutWinner(s.m1) && resolveKnockoutWinner(s.m2);
+  const both = EzpaShield.winner(s.m1, resolveKnockoutWinner) && EzpaShield.winner(s.m2, resolveKnockoutWinner);
   const formMatch = (m, key) => {
-    const winner = resolveKnockoutWinner(m);
+    const winner = EzpaShield.winner(m, resolveKnockoutWinner);
     const draw = EzpaShield.complete(m) && m.scoreA === m.scoreB;
+    const hasExtra = Number.isInteger(m.extraA) && Number.isInteger(m.extraB);
+    const afterExtra = draw && hasExtra && m.extraA === m.extraB;
+    const legacyPens = draw && !EzpaShield.usesExtra(m) && winner;
     const input = (key, value, label, disabled=false) => `<input type="number" min="0" max="99" step="1" inputmode="numeric" name="${key}" value="${value ?? ""}" aria-label="${escapeHtml(label)}" ${disabled?"disabled":""}>`;
     return `<article class="shield-screen shield-qualify">
       <span class="shield-channel" dir="ltr">${escapeHtml(m.label)}</span>
@@ -4541,16 +4548,17 @@ function shieldPlayInHtml(cur) {
       ${isAdmin() ? `<form data-shield-score onsubmit="shieldScoreBox(event,'${key}','${cur.id}')" oninput="shieldTogglePens(this)">
         <p>الوقت الأصلي</p>
         <div class="shield-score-line">${input("scoreA",m.scoreA,"أهداف "+m.a.name)}<span>:</span>${input("scoreB",m.scoreB,"أهداف "+m.b.name)}</div>
-        <div class="shield-pen-fields" ${draw ? "" : "hidden"}><p>تعادل · ركلات الترجيح</p><div class="shield-score-line">${input("penA",m.penA,"ترجيح "+m.a.name,!draw)}<span>:</span>${input("penB",m.penB,"ترجيح "+m.b.name,!draw)}</div></div>
+        <div class="shield-extra-fields" ${draw ? "" : "hidden"}><p>الأشواط الإضافية (أهداف الإضافي فقط)</p><div class="shield-score-line">${input("extraA",m.extraA,"أهداف الإضافي "+m.a.name,!draw)}<span>:</span>${input("extraB",m.extraB,"أهداف الإضافي "+m.b.name,!draw)}</div></div>
+        <div class="shield-pen-fields" ${afterExtra ? "" : "hidden"}><p>استمر التعادل بعد الإضافي · ركلات الترجيح</p><div class="shield-score-line">${input("penA",m.penA,"ترجيح "+m.a.name,!afterExtra)}<span>:</span>${input("penB",m.penB,"ترجيح "+m.b.name,!afterExtra)}</div></div>
         <button type="submit" class="cta-btn shield-save">${winner ? "تعديل النتيجة" : "اعتماد النتيجة"}</button><p class="shield-error" role="alert"></p>
-      </form>` : EzpaShield.complete(m) ? `<strong dir="ltr" class="shield-score-read">${m.scoreA} : ${m.scoreB}</strong>${draw ? `<small>الترجيح <span dir="ltr">${m.penA ?? "–"} : ${m.penB ?? "–"}</span></small>` : ""}` : "<small>بانتظار النتيجة</small>"}
+      </form>` : EzpaShield.complete(m) ? `<strong dir="ltr" class="shield-score-read">${m.scoreA} : ${m.scoreB}</strong>${draw && hasExtra ? `<small>أهداف الإضافي <span dir="ltr">${m.extraA} : ${m.extraB}</span></small>` : ""}${afterExtra || legacyPens ? `<small>الترجيح <span dir="ltr">${m.penA ?? "–"} : ${m.penB ?? "–"}</span></small>` : ""}` : "<small>بانتظار النتيجة</small>"}
       ${winner ? `<span class="shield-winner">تأهّل ${escapeHtml(winner.name)}</span>` : ""}
     </article>`;
   };
   return `<section class="card theme-gold shield-stage">
     <p class="shield-kicker">${escapeHtml(cur.name)}</p>
     <h2>جولة العبور</h2>
-    <p class="hint">مباراتان في الوقت نفسه. تعادل الوقت الأصلي يُحسم بالترجيح مباشرةً.</p>
+    <p class="hint">مباراتان في الوقت نفسه. عند التعادل، تُلعب الأشواط الإضافية، ثم ركلات الترجيح إذا استمر التعادل.</p>
     <div class="shield-leaders"><strong>تأهّل مباشرة لنصف النهائي:</strong> ${escapeHtml(s.leaders.a.name)} و${escapeHtml(s.leaders.b.name)}.</div>
     <div class="shield-pair">${formMatch(s.m1,"m1")}${formMatch(s.m2,"m2")}</div>
     ${cur.shieldDraws?.length ? `<details class="shield-draws"><summary>نتيجة قرعة فك التعادل</summary>${cur.shieldDraws.map(d => `<p>المجموعة ${d.group === "A" ? "الأولى" : "الثانية"}، من المركز ${d.start}: ${escapeHtml(d.names.join("، "))}</p>`).join("")}</details>` : ""}

@@ -627,12 +627,28 @@
   a.sheikh-banner:focus-visible{outline:3px solid #fff1bd;outline-offset:2px}
   @media(max-width:380px){a.sheikh-banner{gap:8px;padding-inline:8px}.sheikh-banner-open{padding-inline:7px}.sheikh-banner-copy strong{font-size:17px}.sheikh-banner-copy small{font-size:11px}}
 </style>
+<style id="ezpa-shield-v1-styles">
+.premium-mode-switch.premium-mode-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.premium-mode-four .shield-mode-card{padding-inline:7px}.premium-mode-four .shield-mode-card strong{font-size:14px;line-height:1.35;text-align:center}.premium-mode-four .shield-mode-card small{font-size:11px}
+@media(max-width:650px){.premium-mode-switch.premium-mode-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.shield-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.shield-live{margin:.8rem 0 1rem}.shield-kicker{font-weight:900;color:#f5d88b;margin:0 0 .45rem}
+.shield-screen{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;padding:.85rem;border:1px solid #52668a;border-radius:14px;background:#11233b}
+.shield-screen:nth-child(2){border-color:#548674;background:#102d2c}.shield-screen>small{color:#becde1;font-size:.78rem}.shield-screen strong{font-size:.97rem;overflow-wrap:anywhere}.shield-screen strong>span{color:#c7cddd;font-size:.85em}
+.shield-channel{color:#102239;background:#f5d88b;font-weight:900;border-radius:6px;padding:.15rem .4rem;font-size:.79rem}
+.shield-stage h2{margin:.2rem 0 .35rem;font-size:1.65rem}.shield-leaders{border-radius:12px;background:#182f35;padding:.7rem;margin:.8rem 0;color:#e6f4ee}
+.shield-qualify{align-items:stretch}.shield-channel{align-self:flex-start}.shield-versus{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.3rem;margin:.4rem 0;text-align:center}.shield-versus>div{min-width:0}.shield-versus small{color:#cfd6e2}
+.shield-score-line{display:flex;justify-content:center;align-items:center;gap:.4rem;direction:rtl}.shield-score-line input{width:3.1rem;min-height:42px;background:#0d192b;color:#fff;text-align:center;font-size:16px;border:1px solid #8796b1;border-radius:8px;padding:.25rem;direction:ltr}
+.shield-pen-fields[hidden]{display:none!important}.shield-qualify form p{color:#d8e5f5;font-size:.8rem;text-align:center;margin:.4rem 0}.shield-qualify .shield-error{color:#ffd3a0}.shield-save,.shield-advance{width:100%;margin-top:.55rem}.shield-winner{color:#adf3bb;font-weight:800;text-align:center}.shield-score-read{text-align:center}.shield-draws{margin:.75rem 0;color:#ebd9ad}.shield-draws p{margin:.35rem 0}
+@media(max-width:420px){.shield-screen{padding:.57rem}.shield-pair{gap:.42rem}.shield-qualify .player-identity.compact{gap:2px;flex-direction:column}.shield-qualify .club-logo-sm{width:19px!important;height:19px!important}}
+</style>
 </head>
 <body>
   <div class="floodlight-glow"></div>
   <div id="app"></div>
   <div class="sync-badge" id="syncBadge">جارِ الاتصال...</div>
   <div id="pdfExportArea" class="pdf-export-area"></div>
+<script src="shield-v1.js?v=1"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -2148,14 +2164,17 @@ window.removeMember = function(id) { requirePermission("member", () => doRemoveM
 function startNewTournament() {
   const confirmedMembers = members.filter(m => m.confirmed);
   const allPlayers = confirmedMembers.map(m => ({ id: m.id, name: m.name, club: m.club }));
-  const groupMode = window.__selectedGroupMode || "two";
+  const selected = window.__selectedGroupMode || "two";
+  const shieldFormat = selected === "shield";
+  if (shieldFormat && (allPlayers.length < 6 || appState.current || typeof EzpaShield === "undefined")) return;
+  const groupMode = shieldFormat ? "two" : selected;
   // Thursday/Friday = the official league, using its normal rotating name
   // pool. Any other day someone gathers = an unofficial friendly get-
   // together, named separately so it never disturbs the official name
   // rotation (and its own counter, so a Tuesday kickabout doesn't skip
   // ahead in the "official" tournament numbering).
   const isOfficial = isOfficialPlayDay();
-  const name = isOfficial
+  const name = shieldFormat ? "بطولة درع العزبة" : isOfficial
     ? TOURNAMENT_NAMES[appState.tournamentIndex % TOURNAMENT_NAMES.length]
     : `تجمع ودي #${(appState.friendlyTournamentIndex || 0) + 1}`;
   const useSeeding = groupMode === "two" && window.__useSeeding !== false;
@@ -2195,6 +2214,7 @@ function startNewTournament() {
 
   const base = {
     id: uid(), name, groupMode, isOfficial,
+    ...(shieldFormat ? { shieldFormat:true } : {}),
     stage: groupMode === "two" ? "wheel" : groupMode === "cup" ? "cup" : "single",
     players: allPlayers,
     // wheelOrder starts with the seeded champion already occupying the first
@@ -2263,6 +2283,7 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
     semifinalists: semifinalistsOut.map(p => p?.name).filter(Boolean),
     players: finalStandingsAll,
     ratingMatches: completedRatingMatches(cur),
+    ...(cur.shieldFormat ? { shieldFormat:true, shieldPlayIn:cur.shieldPlayIn, shieldDraws:cur.shieldDraws || [] } : {}),
     promotedNames: cur.promotedNames || [],
     promotedGroupA: cur.promotedGroupA || null,
     promotedGroupB: cur.promotedGroupB || null,
@@ -3407,6 +3428,7 @@ function completedRatingMatches(cur) {
   (cur.matchesA || []).forEach(m => add(m, "group"));
   (cur.matchesB || []).forEach(m => add(m, "group"));
   (cur.singleMatches || []).forEach(m => add(m, "group"));
+  if (cur.shieldPlayIn) [cur.shieldPlayIn.m1, cur.shieldPlayIn.m2].forEach(m => add(m, "knockout"));
   if (cur.semis) [cur.semis.m1, cur.semis.m2].forEach(m => add(m, "knockout"));
   if (cur.final) add(cur.final, "knockout");
   if (cur.cupBracket?.matches) cur.cupBracket.matches.forEach(m => {
@@ -3619,7 +3641,9 @@ function registerStageHtml() {
   const upcomingName = TOURNAMENT_NAMES[appState.tournamentIndex % TOURNAMENT_NAMES.length];
   const confirmed = members.filter(m => m.confirmed);
   const groupMode = window.__selectedGroupMode || "two";
-  const minNeeded = groupMode === "two" ? 3 : 2;
+  const shieldFormat = groupMode === "shield" && typeof EzpaShield !== "undefined";
+  const usesTwoGroups = groupMode === "two" || shieldFormat;
+  const minNeeded = shieldFormat ? 6 : usesTwoGroups ? 3 : 2;
   const ready = confirmed.length >= minNeeded;
 
   const confirmedListHtml = confirmed.length === 0
@@ -3639,7 +3663,7 @@ function registerStageHtml() {
   const runnerUpConfirmed = appState.lastRunnerUp && confirmed.some(m => m.id === appState.lastRunnerUp.id);
   const useSeeding = window.__useSeeding !== false;
   let seedingBoxHtml = "";
-  if (groupMode === "two" && (championConfirmed || runnerUpConfirmed)) {
+  if (usesTwoGroups && (championConfirmed || runnerUpConfirmed)) {
     const parts = [];
     if (championConfirmed) parts.push(`البطل السابق: ${escapeHtml(appState.lastChampion.name)} → المجموعة A`);
     if (runnerUpConfirmed) parts.push(`الوصيف السابق: ${escapeHtml(appState.lastRunnerUp.name)} → المجموعة B`);
@@ -3657,7 +3681,9 @@ function registerStageHtml() {
       </div>`;
   }
 
-  const modeHelp = groupMode === "two"
+  const modeHelp = shieldFormat
+    ? "مجموعتان على الشاشتين: الأول إلى نصف النهائي، والثاني والثالث يلعبان جولة العبور."
+    : groupMode === "two"
     ? "تقسيم المشاركين إلى مجموعتين عبر القرعة الدوارة، ثم يتأهل الأفضل للإقصائيات."
     : groupMode === "one"
       ? "جميع المشاركين في مجموعة واحدة بنظام الكل ضد الكل، ثم يتحدد التأهل حسب الترتيب."
@@ -3667,7 +3693,7 @@ function registerStageHtml() {
     <div class="tournament-setup-hero">
       <div class="tournament-setup-copy">
         <div class="tournament-badge"><span class="badge-trophy-3d" aria-hidden="true"></span>البطولة القادمة</div>
-        <h2 class="tournament-name-premium">${escapeHtml(upcomingName)}</h2>
+        <h2 class="tournament-name-premium">${escapeHtml(shieldFormat ? "بطولة درع العزبة" : upcomingName)}</h2>
         <p class="hint tournament-hero-hint">اختر نظام البطولة ثم ابدأ. المشاركون أدناه هم فقط من أكدوا حضورهم.</p>
       </div>
       <div class="tournament-ready-orb ${ready ? "ready" : ""}">
@@ -3683,7 +3709,7 @@ function registerStageHtml() {
       </div>
       <div class="tournament-status-item">
         <span class="status-mini-icon ui-mode-mini"></span>
-        <div><strong>${groupMode === "two" ? "2" : groupMode === "one" ? "1" : "KO"}</strong><small>نظام البطولة</small></div>
+        <div><strong>${shieldFormat ? "درع" : groupMode === "two" ? "2" : groupMode === "one" ? "1" : "KO"}</strong><small>نظام البطولة</small></div>
       </div>
       <div class="tournament-status-item ${ready ? "is-ready" : "not-ready"}">
         <span class="status-mini-icon ui-ready-mini"></span>
@@ -3707,7 +3733,7 @@ function registerStageHtml() {
       </div>
     </div>
 
-    <div class="premium-mode-switch">
+    <div class="premium-mode-switch premium-mode-four">
       <button class="premium-mode-card ${groupMode==='two'?'active':''}" onclick="setGroupMode('two')">
         <span class="mode-card-icon ui-two-groups"></span>
         <strong>مجموعتين</strong>
@@ -3726,6 +3752,10 @@ function registerStageHtml() {
         <small>مباشر من أول مباراة</small>
         <span class="mode-selected-mark"></span>
       </button>
+      ${typeof EzpaShield === "undefined" ? "" : `<button class="premium-mode-card shield-mode-card ${shieldFormat?'active':''}" type="button" aria-pressed="${shieldFormat}" onclick="setGroupMode('shield')">
+        <strong>بطولة درع العزبة</strong>
+        <small>مجموعتان + جولة العبور</small>
+      </button>`}
     </div>
 
     <div class="mode-explainer">
@@ -3742,7 +3772,7 @@ function registerStageHtml() {
       </div>
       <button class="cta-btn tournament-start-btn" ${!ready ? "disabled" : ""} onclick="startNewTournament()">
         <span class="start-btn-icon"></span>
-        ${groupMode==='two' ? 'الانتقال للقرعة' : groupMode==='cup' ? 'بدء خروج المغلوب' : 'إنشاء جدول المباريات'}
+        ${usesTwoGroups ? 'الانتقال للقرعة' : groupMode==='cup' ? 'بدء خروج المغلوب' : 'إنشاء جدول المباريات'}
       </button>
     </div>
   </div>`;
@@ -3868,13 +3898,13 @@ function wheelStageHtml() {
   </div>`;
 }
 
-function scoreTableHtml(table) {
+function scoreTableHtml(table, shieldFormat = false) {
   const rows = table.map((t,i) => {
     const member = findMemberByName(t.name);
     const logo = member ? clubLogoHtml(member.club, 'club-logo-sm') : "";
     const rankClass = i === 0 ? "rank-first" : i === 1 ? "rank-second" : "";
     return `
-    <tr class="${i<2?'qualify-row':''} ${rankClass}">
+    <tr class="${i<(shieldFormat?3:2)?'qualify-row':''} ${rankClass}">
       <td><span class="table-rank">${i+1}</span></td>
       <td class="table-player-cell">
         <span class="table-player-identity">${logo}<span>${coloredNameHtml(t.name)}</span></span>
@@ -3892,7 +3922,7 @@ function scoreTableHtml(table) {
   return `<div class="standings-wrap">
     <div class="standings-head">
       <div><span class="standings-icon"></span><strong>الترتيب المباشر</strong></div>
-      <small>أول مركزين يتأهلون</small>
+      <small>${shieldFormat ? "الأول مباشر · الثاني والثالث إلى العبور" : "أول مركزين يتأهلون"}</small>
     </div>
     <div class="score-table-scroll">
       <table class="score-table">
@@ -3963,21 +3993,22 @@ function groupPanelHtml(title, matches, whichKey, table, roundByes, includeStand
   </div>`;
 }
 
-function standingsPanelHtml(title, table, whichKey) {
+function standingsPanelHtml(title, table, whichKey, shieldFormat = false) {
   const boxClass = whichKey === "A" ? "box-a" : "box-b";
   return `<div class="group-box ${boxClass} standings-only-card">
     <div class="standings-only-title">
       <span class="group-letter">${whichKey}</span>
       <div><strong>${title}</strong><small>الترتيب والنقاط والأهداف</small></div>
     </div>
-    ${scoreTableHtml(table)}
+    ${scoreTableHtml(table, shieldFormat)}
   </div>`;
 }
 
 function groupsStageHtml() {
   const cur = appState.current;
-  const tableA = groupRank(cur, 'A').table;
-  const tableB = groupRank(cur, 'B').table;
+  const isShield = cur.shieldFormat && typeof EzpaShield !== "undefined";
+  const tableA = (isShield ? shieldGroupRank(cur, 'A') : groupRank(cur, 'A')).table;
+  const tableB = (isShield ? shieldGroupRank(cur, 'B') : groupRank(cur, 'B')).table;
   const playedA = cur.matchesA.filter(m => m.scoreA != null && m.scoreB != null).length;
   const playedB = cur.matchesB.filter(m => m.scoreA != null && m.scoreB != null).length;
   const totalMatches = cur.matchesA.length + cur.matchesB.length;
@@ -4014,7 +4045,7 @@ function groupsStageHtml() {
       </div>
       <div class="groups-overview-card ${allPlayed?'overview-ready':''}">
         <span class="overview-icon ui-nextstage"></span>
-        <div><strong>${allPlayed?'جاهز':'انتظار'}</strong><small>نصف النهائي</small></div>
+        <div><strong>${allPlayed?'جاهز':'انتظار'}</strong><small>${isShield ? "جولة العبور" : "نصف النهائي"}</small></div>
       </div>
     </div>
 
@@ -4023,23 +4054,24 @@ function groupsStageHtml() {
       <span>ترتيب الصعود: النقاط ← فارق الأهداف ← الأهداف المسجلة ← المواجهة المباشرة ← عجلة القرعة عند تعادل مقعد التأهل.</span>
     </div>
 
+    ${isShield ? shieldWatchHtml(cur) : ""}
     <div class="two-col premium-groups-grid">
       ${groupPanelHtml('<span class="group-letter">A</span><span>المجموعة الأولى</span>', cur.matchesA, "A", tableA, cur.groupARoundByes, false)}
       ${groupPanelHtml('<span class="group-letter">B</span><span>المجموعة الثانية</span>', cur.matchesB, "B", tableB, cur.groupBRoundByes, false)}
     </div>
 
     <div class="stacked-standings">
-      ${standingsPanelHtml("ترتيب المجموعة الأولى", tableA, "A")}
-      ${standingsPanelHtml("ترتيب المجموعة الثانية", tableB, "B")}
+      ${standingsPanelHtml("ترتيب المجموعة الأولى", tableA, "A", isShield)}
+      ${standingsPanelHtml("ترتيب المجموعة الثانية", tableB, "B", isShield)}
     </div>
 
     <div class="groups-next-panel ${allPlayed?'ready':''}">
       <div class="groups-next-copy">
         <strong>${allPlayed?'اكتملت مرحلة المجموعات':'المرحلة التالية مقفلة مؤقتاً'}</strong>
-        <span>${allPlayed?'أصبح ترتيب المجموعتين نهائيًا ويمكن الانتقال إلى نصف النهائي.':`تبقّى ${Math.max(0,totalMatches-playedMatches)} مباراة لإكمال دور المجموعات.`}</span>
+        <span>${allPlayed?(isShield?'يتأهل المتصدران مباشرةً، ويلعب الثاني والثالث جولة العبور.':'أصبح ترتيب المجموعتين نهائيًا ويمكن الانتقال إلى نصف النهائي.'):`تبقّى ${Math.max(0,totalMatches-playedMatches)} مباراة لإكمال دور المجموعات.`}</span>
       </div>
-      <button class="cta-btn groups-next-btn" ${!allPlayed || cur.qualificationPending ? "disabled" : ""} onclick="goToKnockout()">
-        <span class="next-stage-icon"></span>الانتقال لنصف النهائي
+      <button class="cta-btn groups-next-btn" ${!allPlayed || cur.qualificationPending ? "disabled" : ""} onclick="${isShield ? "startShieldPlayIn()" : "goToKnockout()"}">
+        <span class="next-stage-icon"></span>${isShield ? "عرض مواجهات العبور" : "الانتقال لنصف النهائي"}
       </button>
     </div>
     ${qualificationWheelHtml(cur)}
@@ -4425,12 +4457,127 @@ function predictionsSectionHtml(cur) {
   </div>`;
 }
 
+function shieldGroupRank(cur, group, finalize = false) {
+  const players = cur["group" + group];
+  const matches = cur["matches" + group];
+  const basic = standingsFor(players, matches, null);
+  const byId = new Map(players.map(p => [p.id, p]));
+  const joined = basic.map(p => ({ ...byId.get(p.id), ...p }));
+  return EzpaShield.rank(joined, matches, finalize ? shuffle : null);
+}
+
+function shieldStartPlayIn() {
+  const cur = appState.current;
+  if (!cur?.shieldFormat || cur.stage !== "groups" || pendingWrites ||
+      cur.groupA.length < 3 || cur.groupB.length < 3 ||
+      ![...cur.matchesA, ...cur.matchesB].every(EzpaShield.complete)) return;
+  const a = shieldGroupRank(cur, "A", true), b = shieldGroupRank(cur, "B", true);
+  const stage = EzpaShield.playIn(a.table, b.table, uid);
+  const shieldDraws = [...a.draws.map(d => ({ ...d, group:"A" })), ...b.draws.map(d => ({ ...d, group:"B" }))];
+  return updateCurrent({ stage:"shieldPlayIn", shieldPlayIn:stage, fullStandings:[...a.table,...b.table],
+    shieldDraws, qualificationPending:null });
+}
+
+function shieldScoreBox(e, key, tournamentId) {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const preset = new FormData(form);
+  const picked = EzpaShield.result(["scoreA","scoreB","penA","penB"].map(k => preset.get(k)));
+  if (!picked) {
+    form.querySelector("[role=alert]").textContent = "أدخل نتيجة المباراة، وإذا تعادلت أدخل ترجيحًا يحسم الفائز.";
+    return;
+  }
+  requirePermission("admin", () => {
+    const cur = appState.current;
+    if (!cur?.shieldFormat || cur.id !== tournamentId || cur.stage !== "shieldPlayIn" || !["m1","m2"].includes(key)) return;
+    if (pendingWrites) {
+      const err = form.querySelector("[role=alert]");
+      if (err) err.textContent = "جارٍ حفظ نتيجة أخرى. اضغط حفظ بعد اكتمالها.";
+      return;
+    }
+    const playIn = { ...cur.shieldPlayIn, [key]: { ...cur.shieldPlayIn[key], ...picked } };
+    return updateCurrent({ shieldPlayIn: playIn });
+  });
+}
+
+function shieldTogglePens(form) {
+  const a = form.elements.scoreA.value, b = form.elements.scoreB.value;
+  const drawn = a !== "" && b !== "" && Number(a) === Number(b);
+  form.querySelector(".shield-pen-fields").hidden = !drawn;
+  form.elements.penA.disabled = !drawn; form.elements.penB.disabled = !drawn;
+}
+
+function shieldAdvanceToSemis() {
+  const cur = appState.current;
+  if (!cur?.shieldFormat || cur.stage !== "shieldPlayIn" || pendingWrites) return;
+  const semis = EzpaShield.semis(cur.shieldPlayIn, resolveKnockoutWinner, uid);
+  if (!semis) return;
+  const promoted = [semis.m1.a,semis.m1.b,semis.m2.a,semis.m2.b];
+  const idsA = new Set(cur.groupA.map(p => p.id));
+  return updateCurrent({ stage:"knockout", semis, promotedNames:promoted.map(p => p.name),
+    promotedGroupA:promoted.filter(p => idsA.has(p.id)).map(p => p.name),
+    promotedGroupB:promoted.filter(p => !idsA.has(p.id)).map(p => p.name),
+    tiebreakLog:[...(cur.tiebreakLog || []), ...(cur.shieldDraws || []).map(d => ({
+      id:uid(), type:"shield-draw", group:d.group, names:d.names
+    }))] });
+}
+
+function shieldWatchHtml(cur) {
+  const on = EzpaShield.nowOnScreens(cur.matchesA,cur.matchesB);
+  return `<section class="shield-live" aria-label="الآن على الشاشتين">
+    <div class="shield-kicker">الآن على الشاشتين</div>
+    <div class="shield-pair">${on.map((m,i) => `<div class="shield-screen">
+      <span class="shield-channel" dir="ltr">MAX ${i + 1}</span>
+      <small>المجموعة ${i === 0 ? "الأولى" : "الثانية"}</small>
+      ${m ? `<strong>${coloredNameHtml(m.a.name, "", true)} <span>ضد</span> ${coloredNameHtml(m.b.name, "", true)}</strong>
+      <small>الجولة ${m.round} · أدخل النتيجة في جدول المجموعة</small>`
+      : '<strong>انتهت مباريات المجموعة</strong>'}
+    </div>`).join("")}</div>
+  </section>`;
+}
+
+function shieldPlayInHtml(cur) {
+  const s = cur.shieldPlayIn;
+  const both = resolveKnockoutWinner(s.m1) && resolveKnockoutWinner(s.m2);
+  const formMatch = (m, key) => {
+    const winner = resolveKnockoutWinner(m);
+    const draw = EzpaShield.complete(m) && m.scoreA === m.scoreB;
+    const input = (key, value, label, disabled=false) => `<input type="number" min="0" max="99" step="1" inputmode="numeric" name="${key}" value="${value ?? ""}" aria-label="${escapeHtml(label)}" ${disabled?"disabled":""}>`;
+    return `<article class="shield-screen shield-qualify">
+      <span class="shield-channel" dir="ltr">${escapeHtml(m.label)}</span>
+      <div class="shield-versus"><div>${playerIdentityHtml(m.a.name, true)}</div><small>ضد</small><div>${playerIdentityHtml(m.b.name, true)}</div></div>
+      ${isAdmin() ? `<form data-shield-score onsubmit="shieldScoreBox(event,'${key}','${cur.id}')" oninput="shieldTogglePens(this)">
+        <p>الوقت الأصلي</p>
+        <div class="shield-score-line">${input("scoreA",m.scoreA,"أهداف "+m.a.name)}<span>:</span>${input("scoreB",m.scoreB,"أهداف "+m.b.name)}</div>
+        <div class="shield-pen-fields" ${draw ? "" : "hidden"}><p>تعادل · ركلات الترجيح</p><div class="shield-score-line">${input("penA",m.penA,"ترجيح "+m.a.name,!draw)}<span>:</span>${input("penB",m.penB,"ترجيح "+m.b.name,!draw)}</div></div>
+        <button type="submit" class="cta-btn shield-save">${winner ? "تعديل النتيجة" : "اعتماد النتيجة"}</button><p class="shield-error" role="alert"></p>
+      </form>` : EzpaShield.complete(m) ? `<strong dir="ltr" class="shield-score-read">${m.scoreA} : ${m.scoreB}</strong>${draw ? `<small>الترجيح <span dir="ltr">${m.penA ?? "–"} : ${m.penB ?? "–"}</span></small>` : ""}` : "<small>بانتظار النتيجة</small>"}
+      ${winner ? `<span class="shield-winner">تأهّل ${escapeHtml(winner.name)}</span>` : ""}
+    </article>`;
+  };
+  return `<section class="card theme-gold shield-stage">
+    <p class="shield-kicker">${escapeHtml(cur.name)}</p>
+    <h2>جولة العبور</h2>
+    <p class="hint">مباراتان في الوقت نفسه. تعادل الوقت الأصلي يُحسم بالترجيح مباشرةً.</p>
+    <div class="shield-leaders"><strong>تأهّل مباشرة لنصف النهائي:</strong> ${escapeHtml(s.leaders.a.name)} و${escapeHtml(s.leaders.b.name)}.</div>
+    <div class="shield-pair">${formMatch(s.m1,"m1")}${formMatch(s.m2,"m2")}</div>
+    ${cur.shieldDraws?.length ? `<details class="shield-draws"><summary>نتيجة قرعة فك التعادل</summary>${cur.shieldDraws.map(d => `<p>المجموعة ${d.group === "A" ? "الأولى" : "الثانية"}، من المركز ${d.start}: ${escapeHtml(d.names.join("، "))}</p>`).join("")}</details>` : ""}
+    <button class="cta-btn shield-advance" ${both && isAdmin() ? "" : "disabled"} onclick="advanceShieldToSemis()">الانتقال إلى نصف النهائي</button>
+  </section>`;
+}
+
+window.shieldScoreBox = shieldScoreBox;
+window.shieldTogglePens = shieldTogglePens;
+window.startShieldPlayIn = () => requirePermission("admin", shieldStartPlayIn);
+window.advanceShieldToSemis = () => requirePermission("admin", shieldAdvanceToSemis);
+
 function tournamentFlowHtml() {
   const cur = appState.current;
   if (!cur) return registerStageHtml();
   let stageHtml = "";
   if (cur.stage === "wheel") stageHtml = wheelStageHtml();
   else if (cur.stage === "groups") stageHtml = groupsStageHtml();
+  else if (cur.stage === "shieldPlayIn") stageHtml = typeof EzpaShield === "undefined" ? `<p class="card">حدّث التطبيق لإظهار جولة العبور.</p>` : shieldPlayInHtml(cur);
   else if (cur.stage === "single") stageHtml = singleGroupStageHtml();
   else if (cur.stage === "knockout") stageHtml = knockoutStageHtml();
   else if (cur.stage === "cup") stageHtml = cupStageHtml();

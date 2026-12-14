@@ -647,6 +647,24 @@
 @media(max-width:950px){.premium-mode-four.premium-mode-five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.premium-mode-four.premium-mode-five{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style id="ezpa-friday-awards">
+.friday-awards.card{border:1px solid #8e7547;background:linear-gradient(135deg,#173448,#112437);margin-bottom:18px}
+.friday-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.friday-head h2{font-size:25px;line-height:1.2;margin:3px 0}
+.friday-overline,.friday-date{color:#efd394;font-size:13px;font-weight:800}
+.friday-date select{display:block;border-radius:8px;border:1px solid #a99466;background:#0e2030;color:#fff1d4;font:inherit;padding:6px;min-height:36px}
+.friday-note{color:#c4d1df;font-size:13px;line-height:1.7;margin:.5rem 0}
+.friday-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin:.75rem 0}
+.friday-grid article{background:#0f2335;border:1px solid #5a6877;border-radius:13px;min-width:0;padding:.8rem;overflow-wrap:anywhere}
+.friday-grid h3{color:#e7d09e;font-size:14px;margin:0 0 .55rem}
+.friday-grid .friday-gold{display:block;color:#fff1c8;font-size:23px;font-weight:950;line-height:1.35}
+.friday-grid small{display:block;color:#b9c8d5;font-size:12px;line-height:1.55;margin-top:.4rem}
+.friday-grid p{font-size:14px;margin:.35rem 0}.friday-grid .friday-reason{font-size:12px;color:#dacdad;line-height:1.65}
+.friday-actions{display:flex;flex-wrap:wrap;gap:8px}.friday-actions button{min-height:43px}
+.friday-actions .friday-save{background:#192f43;color:#f6e5bd;border:1px solid #a28a57}
+.friday-celebration-btn{margin-top:12px;min-height:42px}
+@media(max-width:430px){.friday-grid{grid-template-columns:1fr}.friday-grid article{padding:.72rem}}
+</style>
 </head>
 <body>
   <div class="floodlight-glow"></div>
@@ -655,6 +673,7 @@
   <div id="pdfExportArea" class="pdf-export-area"></div>
 <script src="shield-v1.js?v=extra-20261214"></script>
 <script src="champions-v1.js?v=club-20261214a"></script>
+<script src="friday-awards-v1.js?v=friday-20261214a"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -2074,6 +2093,7 @@ async function pollLoad() {
 async function init() {
   await pollLoad();
   loaded = true;
+  findFridayHash();
   render();
   setInterval(pollLoad, 4000);
   registerServiceWorker(); // fire-and-forget; needed before any push subscription can work
@@ -2280,11 +2300,14 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
   // pages never mix with each other.
   const sameKindArchive = appState.archive.filter(t => (t.isOfficial !== false) === cur.isOfficial);
   const isFirstTitle = !!champion && !sameKindArchive.some(t => t.champion === champion.name);
+  const finishedAt = new Date().toISOString();
+  const fridayKey = typeof EzpaFriday !== "undefined" ? EzpaFriday.fridayKey(finishedAt) : null;
   const archiveEntry = {
     // Reuse the live tournament's own id (instead of generating a new one)
     // so predictions saved against this tournament while it was live —
     // keyed by this same id — stay correctly linked to it after archiving.
-    id: cur.id, name: cur.name, isOfficial: cur.isOfficial,
+    id: cur.id, name: cur.name, isOfficial: cur.isOfficial, finishedAt,
+    ...(fridayKey ? { fridayContext:fridayContextFor(cur) } : {}),
     champion: champion?.name || null,
     runnerUp: runnerUp?.name || null,
     semifinalists: semifinalistsOut.map(p => p?.name).filter(Boolean),
@@ -2336,7 +2359,7 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
       ? `👑 الملك بطل ${cur.name}${officialTag}`
       : `👑 بطل ${cur.name}${officialTag}`;
     sendPushNotification(pushTitle, bodyText);
-    celebration = { championName: champion.name, runnerUpName: runnerUp?.name || null, tournamentName: cur.name };
+    celebration = { championName: champion.name, runnerUpName: runnerUp?.name || null, tournamentName: cur.name, fridayKey };
     render();
     playChampionFanfare();
   }
@@ -5187,9 +5210,174 @@ function messageModalHtml() {
   </div>`;
 }
 
+function fridayContextFor(cur) {
+  const stages = Object.create(null), ratings = Object.create(null);
+  const rosterIds = new Set((cur.players || []).map(p=>p.id));
+  for (const p of officialPlayerRatings(appState.archive, null, members)) {
+    if (rosterIds.has(p.id)) ratings[p.id] = p.rating;
+  }
+  const mark = (m,stage) => {
+    if(!m) return;
+    stages[m.id || "final"]={stage,extra:m.scoreA===m.scoreB&&Number.isInteger(m.extraA)&&Number.isInteger(m.extraB)};
+  };
+  for (const m of [...(cur.matchesA || []), ...(cur.matchesB || [])]) mark(m,"group");
+  for (const m of cur.singleMatches || []) mark(m,cur.championsFormat ? "league" : "group");
+  for (const m of [cur.shieldPlayIn?.m1,cur.shieldPlayIn?.m2]) mark(m,"bridge");
+  for (const m of [cur.championsPlayoff?.m1,cur.championsPlayoff?.m2]) mark(m,"playoff");
+  for (const m of [cur.semis?.m1,cur.semis?.m2]) mark(m,"semi");
+  mark(cur.final,"final");
+  for (const m of cur.cupBracket?.matches || []) {
+    const total=cur.cupBracket.totalRounds;
+    mark(m,m.round===total?"final":m.round===total-1?"semi":"knockout");
+  }
+  return {stages,ratings};
+}
+
+let fridayChoice = null;
+const shortFridayDate = key => new Intl.DateTimeFormat("ar-OM",{
+  timeZone:"Asia/Muscat",dateStyle:"long"
+}).format(new Date(key+"T12:00:00+04:00"));
+
+function chosenFridayAwards(){
+  if(typeof EzpaFriday==="undefined")return null;
+  const nights=EzpaFriday.nights(appState.archive);
+  const key=nights.includes(fridayChoice)?fridayChoice:nights[0];
+  return key ? {nights,data:EzpaFriday.forNight(appState.archive,key)} : {nights,data:null};
+}
+
+function openFridayAwards(key){
+  if(typeof key==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(key))fridayChoice=key;
+  celebration=null;
+  view="stats";
+  render();
+  window.scrollTo({top:0,behavior:"auto"});
+}
+
+function findFridayHash(){
+  const m=location.hash.match(/^#friday-awards(?:=(\d{4}-\d{2}-\d{2}))?$/);
+  if(!m)return false;
+  if(m[1])fridayChoice=m[1];
+  view="stats";
+  return true;
+}
+
+function fridayAwardsHtml(){
+  const selected=chosenFridayAwards();
+  if(!selected)return "";
+  const {nights,data}=selected;
+  return `<section id="friday-awards" class="card friday-awards" aria-labelledby="friday-title">
+    <div class="friday-head"><div><p class="friday-overline">عزبة · ختام الليلة</p><h2 id="friday-title">جوائز الجمعة</h2></div>${data?`<label class="friday-date">ليلة الجمعة
+      <select aria-label="اختر ليلة الجمعة" onchange="openFridayAwards(this.value)">${nights.map(key=>`<option value="${key}" ${key===data.key?"selected":""}>${shortFridayDate(key)}</option>`).join("")}</select></label>`:""}</div>
+    ${!data?`<p class="friday-note">تظهر الجوائز تلقائيًا بعد أرشفة أول بطولة جمعة من بعد التحديث.</p>`:`<p class="friday-note">من ${data.count} مباراة مؤرشفة · تتحدث بعد كل بطولة مكتملة في الليلة</p>
+    <div class="friday-grid">
+      <article><h3>هدّاف الليلة</h3>
+        ${data.scorers.length ? `<strong class="friday-gold">${data.scorers.map(s=>escapeHtml(s.name)).join("، ")}</strong><p>${data.goals} هدف${data.scorers.length>1?" لكل لاعب · جائزة مشتركة":""}</p>` : "<p>ما تسجّلت أهداف حتى الآن.</p>"}
+        <small>من أهداف اللعب المسجّلة، دون ركلات الترجيح.</small>
+      </article>
+      ${data.match ? `<article><h3>مباراة الليلة</h3><p class="friday-match-title">${escapeHtml(data.match.match.a.name)} ضد ${escapeHtml(data.match.match.b.name)}</p>
+        <strong class="friday-gold" dir="ltr">${data.match.match.scoreA} : ${data.match.match.scoreB}</strong>
+        ${data.match.pens?`<p>الترجيح <span dir="ltr">${data.match.match.penA} : ${data.match.match.penB}</span></p>`:""}
+        <small>${escapeHtml(data.match.tournament)} · ${escapeHtml(data.match.stageLabel)}</small>
+        <p class="friday-reason"><b>سبب الترشيح:</b> ${escapeHtml(data.match.why.join("، "))}.</p>
+      </article>` : ""}
+    </div>
+    <details class="friday-note"><summary>كيف يختار التطبيق مباراة الليلة؟</summary>
+      <p>يرجّح تقارب النتيجة، وتبادل الأهداف، وأهمية الدور، والإضافي أو الترجيح، وتصنيف اللاعبين قبل البطولة متى توفر. لا يفترض مجريات لم تُسجّل. تُحسب الليلة بتوقيت عُمان حتى السادسة صباح السبت.</p>
+    </details>
+    <div class="friday-actions">
+      <button class="cta-btn" type="button" onclick="shareFridayAwards()">مشاركة الجوائز</button>
+      <button class="cta-btn friday-save" type="button" onclick="saveFridayAwardsCard()">حفظ البطاقة كصورة</button>
+    </div><p id="friday-share-note" class="friday-note" role="status"></p>
+    `}
+  </section>`;
+}
+
+function fridayShareText(data) {
+  const winner = data.scorers.length ? data.scorers.map(p=>p.name).join("، ") + " · " + data.goals + " هدف" + (data.scorers.length>1?" لكل لاعب":"") : "لم تُسجّل أهداف";
+  const text=["جوائز الجمعة | عزبة",shortFridayDate(data.key),"هدّاف الليلة: "+winner];
+  const top=data.match;
+  if(top){
+    const m=top.match;
+    text.push("مباراة الليلة: "+m.a.name+" ضد "+m.b.name, "النتيجة: "+m.scoreA+" : "+m.scoreB,
+      ...(top.pens?["الترجيح: "+m.penA+" : "+m.penB]:[]),top.tournament+" · "+top.stageLabel,"سبب الترشيح: "+top.why.join("، "));
+  }
+  return text.join("\n");
+}
+
+async function shareFridayAwards(){
+  const data=chosenFridayAwards()?.data;
+  if(!data)return;
+  const url=new URL(location.pathname,location.origin);
+  url.hash="friday-awards="+data.key;
+  const text=fridayShareText(data), status=document.getElementById("friday-share-note");
+  try {
+    if(typeof navigator.share==="function")await navigator.share({title:"جوائز الجمعة | عزبة",text,url:url.href});
+    else if(navigator.clipboard){await navigator.clipboard.writeText(text+"\n"+url.href);if(status)status.textContent="نُسخ نص الجوائز والرابط.";}
+    else if(status)status.textContent="يمكنك تنزيل البطاقة ومشاركتها كصورة.";
+  } catch(error) {
+    if(error?.name!=="AbortError"&&status)status.textContent="لم تكتمل المشاركة. جرّب حفظ البطاقة كصورة.";
+  }
+}
+
+function saveFridayAwardsCard(){
+  const data=chosenFridayAwards()?.data;
+  if(!data)return;
+  const canvas=document.createElement("canvas");
+  canvas.width=1080;canvas.height=1440;
+  const g=canvas.getContext("2d");if(!g)return;
+  const background=g.createLinearGradient(0,0,1080,1440);
+  background.addColorStop(0,"#15394a");background.addColorStop(1,"#08182a");
+  g.fillStyle=background;g.fillRect(0,0,1080,1440);
+  g.strokeStyle="#dfc084";g.lineWidth=4;g.strokeRect(36,36,1008,1368);
+  g.textBaseline="middle";
+  function title(text,x,y,size,color="#f7edd6",align="right",direction="rtl",width=880){
+    g.direction=direction;g.textAlign=align;g.font="bold "+size+"px Arial, sans-serif";g.fillStyle=color;
+    g.fillText(text,x,y,width);
+  }
+  function wrap(text,x,y,fs,color,width) {
+    g.font="bold "+fs+"px Arial, sans-serif";
+    const lines=[];let line="";
+    for(const word of text.split(/\s+/)){
+      const next=line?line+" "+word:word;
+      if(line&&g.measureText(next).width>width){lines.push(line);line=word;}else line=next;
+    }
+    if(line)lines.push(line);
+    lines.slice(0,4).forEach((t,i)=>title(t,x,y+i*fs*1.38,fs,color,"right","rtl",width));
+  }
+  const gold="#efd394", pale="#bfd0df";
+  title("عزبة · ختام الليلة",990,126,34,gold);
+  title("جوائز الجمعة",990,230,84);
+  title(shortFridayDate(data.key),990,325,34,pale);
+  g.fillStyle="#142c3f";g.fillRect(70,382,940,295);
+  title("هدّاف الليلة",965,438,40,gold);
+  const name=data.scorers.length?data.scorers.map(p=>p.name).join("، "):"لم تُسجّل أهداف";
+  title(name,965,523,48,"#fff8e5");
+  if(data.scorers.length)title(data.goals+" هدف"+(data.scorers.length>1?" لكل لاعب":""),965,624,34,pale);
+  if(data.match){
+    const t=data.match,m=t.match;
+    g.fillStyle="#142c3f";g.fillRect(70,708,940,540);
+    title("مباراة الليلة",965,768,42,gold);
+    title(m.a.name+" ضد "+m.b.name,965,851,48);
+    title(m.scoreA+" : "+m.scoreB,540,948,79,gold,"center","ltr");
+    if(t.pens)title("ترجيح "+m.penA+" : "+m.penB,965,1015,29,pale);
+    title(t.tournament+" · "+t.stageLabel,965,1074,30,pale);
+    wrap(t.why.join("، "),965,1151,28,"#fff8e5",830);
+  }
+  title("من النتائج المؤرشفة لهذه الجمعة",990,1325,29,pale);
+  const a=document.createElement("a");
+  a.href=canvas.toDataURL("image/png");a.download="ezpa-friday-awards-"+data.key+".png";
+  document.body.appendChild(a);a.click();a.remove();
+}
+
+window.openFridayAwards=openFridayAwards;
+window.shareFridayAwards=shareFridayAwards;
+window.saveFridayAwardsCard=saveFridayAwardsCard;
+window.addEventListener("hashchange",()=>{if(findFridayHash())render();});
+
+
 function celebrationHtml() {
   if (!celebration) return "";
-  const { championName, runnerUpName, tournamentName } = celebration;
+  const { championName, runnerUpName, tournamentName, fridayKey } = celebration;
   return `
   <div class="celebration-overlay" id="celebrationOverlay">
     <canvas id="celebrationCanvas" class="celebration-canvas"></canvas>
@@ -5199,6 +5387,7 @@ function celebrationHtml() {
       <div class="celebration-champion-label">البطل</div>
       <div class="celebration-champion-name">${coloredNameHtml(championName)}</div>
       ${runnerUpName ? `<div class="celebration-runnerup"><span class="runnerup-medal-3d" aria-hidden="true"></span><span>الوصيف: ${coloredNameHtml(runnerUpName)}</span></div>` : ""}
+      ${fridayKey ? `<button class="cta-btn friday-celebration-btn" type="button" onclick="openFridayAwards('${fridayKey}')">جوائز الجمعة</button>` : ""}
       <button class="celebration-close-btn" onclick="closeCelebration()">إغلاق ✕</button>
     </div>
   </div>`;
@@ -5366,7 +5555,7 @@ function render() {
       <main>
         ${view === "members" ? membersStageHtml() : ""}
         ${view === "tournament" ? tournamentFlowHtml() : ""}
-        ${view === "stats" ? statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
+        ${view === "stats" ? fridayAwardsHtml() + statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
         ${view === "ratings" ? playerRatingsPageHtml() : ""}
         ${view === "friendly" ? friendlyTournamentsPageHtml() : ""}
         ${view === "profile" ? profilePageHtml() : ""}

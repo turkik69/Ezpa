@@ -5392,6 +5392,7 @@ function fridayAwardsHtml(){
       <p>يرجّح تقارب النتيجة، وتبادل الأهداف، وأهمية الدور، والإضافي أو الترجيح، وتصنيف اللاعبين قبل البطولة متى توفر. لا يفترض مجريات لم تُسجّل. تُحسب الليلة بتوقيت عُمان حتى السادسة صباح السبت.</p>
     </details>
     <div class="friday-actions">
+      <button class="cta-btn" type="button" onclick="shareNightSummary()">📸 ملخص الليلة كصورة</button>
       <button class="cta-btn" type="button" onclick="shareFridayAwards()">مشاركة الجوائز</button>
       <button class="cta-btn friday-save" type="button" onclick="saveFridayAwardsCard()">حفظ البطاقة كصورة</button>
     </div><p id="friday-share-note" class="friday-note" role="status"></p>
@@ -5433,9 +5434,9 @@ function saveFridayAwardsCard(){
   canvas.width=1080;canvas.height=1440;
   const g=canvas.getContext("2d");if(!g)return;
   const background=g.createLinearGradient(0,0,1080,1440);
-  background.addColorStop(0,"#15394a");background.addColorStop(1,"#08182a");
+  background.addColorStop(0,"#3d1845");background.addColorStop(1,"#160a1e");
   g.fillStyle=background;g.fillRect(0,0,1080,1440);
-  g.strokeStyle="#dfc084";g.lineWidth=4;g.strokeRect(36,36,1008,1368);
+  g.strokeStyle="#ff8a5c";g.lineWidth=4;g.strokeRect(36,36,1008,1368);
   g.textBaseline="middle";
   function title(text,x,y,size,color="#f7edd6",align="right",direction="rtl",width=880){
     g.direction=direction;g.textAlign=align;g.font="bold "+size+"px Arial, sans-serif";g.fillStyle=color;
@@ -5451,18 +5452,18 @@ function saveFridayAwardsCard(){
     if(line)lines.push(line);
     lines.slice(0,4).forEach((t,i)=>title(t,x,y+i*fs*1.38,fs,color,"right","rtl",width));
   }
-  const gold="#efd394", pale="#bfd0df";
+  const gold="#ffb26b", pale="#c9a7b8";
   title("عزبة · ختام الليلة",990,126,34,gold);
   title("جوائز الجمعة",990,230,84);
   title(shortFridayDate(data.key),990,325,34,pale);
-  g.fillStyle="#142c3f";g.fillRect(70,382,940,295);
+  g.fillStyle="#2b1230";g.fillRect(70,382,940,295);
   title("هدّاف الليلة",965,438,40,gold);
   const name=data.scorers.length?data.scorers.map(p=>p.name).join("، "):"لم تُسجّل أهداف";
   title(name,965,523,48,"#fff8e5");
   if(data.scorers.length)title(data.goals+" هدف"+(data.scorers.length>1?" لكل لاعب":""),965,624,34,pale);
   if(data.match){
     const t=data.match,m=t.match;
-    g.fillStyle="#142c3f";g.fillRect(70,708,940,540);
+    g.fillStyle="#2b1230";g.fillRect(70,708,940,540);
     title("مباراة الليلة",965,768,42,gold);
     title(m.a.name+" ضد "+m.b.name,965,851,48);
     title(m.scoreA+" : "+m.scoreB,540,948,79,gold,"center","ltr");
@@ -5475,6 +5476,110 @@ function saveFridayAwardsCard(){
   a.href=canvas.toDataURL("image/png");a.download="ezpa-friday-awards-"+data.key+".png";
   document.body.appendChild(a);a.click();a.remove();
 }
+
+// ===== Night summary: one shareable story image for the whole Friday =====
+function nightSummaryData(){
+  const chosen=chosenFridayAwards();
+  const data=chosen?.data;
+  if(!data)return null;
+  const tournaments=(appState.archive||[])
+    .filter(t=>EzpaFriday.fridayKey(t.finishedAt)===data.key)
+    .sort((a,b)=>String(a.finishedAt).localeCompare(String(b.finishedAt)));
+  const last=tournaments[tournaments.length-1]||null;
+  const totalGoals=tournaments.reduce((sum,t)=>
+    sum+(t.ratingMatches||[]).reduce((n,m)=>n+(Number(m.scoreA)||0)+(Number(m.scoreB)||0),0),0);
+  return {data,tournaments,last,totalGoals};
+}
+
+function drawNightSummary(){
+  const info=nightSummaryData();
+  if(!info)return null;
+  const {data,last,totalGoals}=info;
+  const canvas=document.createElement("canvas");
+  canvas.width=1080;canvas.height=1920;
+  const g=canvas.getContext("2d");if(!g)return null;
+  const bg=g.createLinearGradient(0,0,0,1920);
+  bg.addColorStop(0,"#2b1230");bg.addColorStop(.55,"#1d0c26");bg.addColorStop(1,"#160a1e");
+  g.fillStyle=bg;g.fillRect(0,0,1080,1920);
+  const glow=g.createRadialGradient(540,-120,60,540,-120,760);
+  glow.addColorStop(0,"rgba(255,138,92,.5)");glow.addColorStop(1,"rgba(255,138,92,0)");
+  g.fillStyle=glow;g.fillRect(0,0,1080,900);
+  g.textBaseline="middle";
+  const SUNSET="#ff8a5c",LIGHT="#ffb26b",IVORY="#ffe9d6",MUT="#c9a7b8",GREEN="#3ddc97";
+  function text(t,x,y,size,color=IVORY,align="center",dir="rtl"){
+    g.direction=dir;g.textAlign=align;g.fillStyle=color;
+    g.font="900 "+size+"px Cairo, Tajawal, Arial, sans-serif";
+    g.fillText(t,x,y,940);
+  }
+  function card(y,h){
+    g.fillStyle="rgba(43,18,48,.88)";
+    g.strokeStyle="rgba(255,138,92,.4)";g.lineWidth=2;
+    g.beginPath();g.roundRect(64,y,952,h,40);g.fill();g.stroke();
+  }
+  text("دوري أبطال العزبة",540,92,38,SUNSET);
+  text("ملخص الليلة 🌅",540,178,92,IVORY);
+  text(shortFridayDate(data.key),540,262,36,MUT);
+  g.fillStyle=SUNSET;g.beginPath();g.roundRect(450,306,180,8,4);g.fill();
+
+  // Champion hero
+  card(348,430);
+  text("🏆 البطل",540,424,42,LIGHT);
+  text(last?.champion||"—",540,540,104,IVORY);
+  if(last?.name)text(last.name,540,640,38,MUT);
+  const podium=[last?.runnerUp?("🥈 الوصيف: "+last.runnerUp):null,
+    ...(last?.semifinalists?.length?["نصف النهائي: "+last.semifinalists.join(" · ")]:[])].filter(Boolean);
+  if(podium[0])text(podium[0],540,706,38,LIGHT);
+  if(podium[1])text(podium[1],540,752,32,MUT);
+
+  // Top scorer
+  card(812,300);
+  text("⚽ هدّاف الليلة",540,884,42,LIGHT);
+  text(data.scorers.length?data.scorers.map(p=>p.name).join("، "):"—",540,982,62,IVORY);
+  if(data.scorers.length)text(data.goals+" هدف"+(data.scorers.length>1?" لكل لاعب":""),540,1058,36,GREEN);
+
+  // Match of the night
+  card(1146,380);
+  text("🔥 مباراة الليلة",540,1218,42,LIGHT);
+  if(data.match){
+    const m=data.match.match;
+    text(m.a.name+" ضد "+m.b.name,540,1312,54,IVORY);
+    text(m.scoreA+" - "+m.scoreB,540,1418,92,SUNSET,"center","ltr");
+    text(data.match.tournament+" · "+data.match.stageLabel,540,1492,32,MUT);
+  }else text("—",540,1330,54,MUT);
+
+  // Night numbers + footer
+  text(data.count+" مباراة · "+totalGoals+" هدف في الليلة",540,1606,40,LIGHT);
+  g.fillStyle=SUNSET;g.beginPath();g.roundRect(64,1660,952,120,36);g.fill();
+  text("الجمعة الجاية… من البطل؟",540,1722,52,"#2b1206");
+  text("افتح تطبيق دوري أبطال العزبة وشوف تصنيفك وبطاقتك",540,1846,32,MUT);
+  return {canvas,key:data.key};
+}
+
+async function shareNightSummary(){
+  const drawn=drawNightSummary();
+  const status=document.getElementById("friday-share-note");
+  if(!drawn){if(status)status.textContent="يظهر ملخص الليلة بعد أرشفة أول بطولة جمعة.";return;}
+  const blob=await new Promise(resolve=>drawn.canvas.toBlob(resolve,"image/png"));
+  if(!blob)return;
+  const file=new File([blob],"ezpa-night-summary-"+drawn.key+".png",{type:"image/png"});
+  const shareText="🌅 ملخص ليلة الجمعة في دوري أبطال العزبة — البطل والهدّاف ومباراة الليلة. الجمعة الجاية من البطل؟ ⚽";
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:"ملخص الليلة | دوري أبطال العزبة",text:shareText});
+      if(status)status.textContent="تمت مشاركة ملخص الليلة 📸";
+      return;
+    }
+    throw new Error("file-share-unsupported");
+  }catch(error){
+    if(error?.name==="AbortError")return;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=file.name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    if(status)status.textContent="حُفظ ملخص الليلة كصورة، شاركه من صورك 📸";
+  }
+}
+window.shareNightSummary=shareNightSummary;
 
 window.openFridayAwards=openFridayAwards;
 window.shareFridayAwards=shareFridayAwards;
@@ -5496,6 +5601,7 @@ function celebrationHtml() {
       <div class="celebration-champion-name">${coloredNameHtml(championName)}</div>
       ${matchdayScore ? `<p class="ezfx-celebration-score" dir="ltr">${escapeHtml(matchdayScore)}</p>` : ""}
       ${runnerUpName ? `<div class="celebration-runnerup"><span class="runnerup-medal-3d" aria-hidden="true"></span><span>الوصيف: ${coloredNameHtml(runnerUpName)}</span></div>` : ""}
+      ${fridayKey ? `<button class="cta-btn friday-celebration-btn" type="button" onclick="shareNightSummary()">📸 ملخص الليلة</button>` : ""}
       ${fridayKey ? `<button class="cta-btn friday-celebration-btn" type="button" onclick="openFridayAwards('${fridayKey}')">جوائز الجمعة</button>` : ""}
       <button class="celebration-close-btn" onclick="closeCelebration()">إغلاق ✕</button>
     </div>

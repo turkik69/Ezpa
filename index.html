@@ -1186,6 +1186,39 @@ function shuffle(arr) {
   return a;
 }
 
+// Balanced draw: snake-draft the confirmed players by official rating
+// (unknown/guest = 1000) so both groups end with near-equal average
+// strength. Seeded champion/runner-up are pinned to A/B first and their
+// ratings count toward the totals. The wheel still draws every name in
+// random order; only the group each name lands in is predetermined.
+function balancedGroupSplit(players, seededA, seededB) {
+  const ratings = new Map(
+    officialPlayerRatings(appState.archive || [], null, members).map(p => [p.id, p.rating])
+  );
+  const ratingOf = p => ratings.get(p.id) ?? 1000;
+  const groupA = seededA ? [seededA] : [];
+  const groupB = seededB ? [seededB] : [];
+  let sumA = groupA.reduce((n,p) => n + ratingOf(p), 0);
+  let sumB = groupB.reduce((n,p) => n + ratingOf(p), 0);
+  const rest = players
+    .filter(p => p.id !== seededA?.id && p.id !== seededB?.id)
+    .sort((a,b) => ratingOf(b) - ratingOf(a));
+  const halfSize = Math.ceil(players.length / 2);
+  rest.forEach(p => {
+    const aFull = groupA.length >= halfSize;
+    const bFull = groupB.length >= players.length - halfSize;
+    // Greedy balance: strongest remaining player joins the group with
+    // the lower total rating so far, respecting group sizes.
+    if (!aFull && (bFull || sumA <= sumB)) { groupA.push(p); sumA += ratingOf(p); }
+    else { groupB.push(p); sumB += ratingOf(p); }
+  });
+  return {
+    aIds: groupA.map(p => p.id), bIds: groupB.map(p => p.id),
+    avgA: groupA.length ? Math.round(sumA / groupA.length) : 0,
+    avgB: groupB.length ? Math.round(sumB / groupB.length) : 0,
+  };
+}
+
 // Draw the first group on the wheel. Once it fills, the seeded runner-up
 // (if present) and all names still on the wheel enter group two automatically.
 function foldRemainingIntoGroupTwo(wheelOrder, remaining, seededRunnerUp, halfSize) {
@@ -2232,8 +2265,11 @@ function startNewTournament() {
     seededRunnerUp = allPlayers.find(p => p.id === appState.lastRunnerUp.id) || null;
   }
 
+  const balancedDraw = groupMode === "two" && window.__balancedDraw === true
+    ? balancedGroupSplit(allPlayers, seededChampion, seededRunnerUp)
+    : null;
   const wheelPool = allPlayers.filter(p =>
-    p.id !== seededChampion?.id && p.id !== seededRunnerUp?.id
+    p.id !== seededChampion?.id && (balancedDraw || p.id !== seededRunnerUp?.id)
   );
   const halfSize = Math.ceil(allPlayers.length / 2);
 
@@ -2242,9 +2278,9 @@ function startNewTournament() {
 
   // If the seeded champion already fills group one, place the
   // runner-up and all remaining names in group two immediately.
-  const folded = groupMode === "two"
+  const folded = groupMode === "two" && !balancedDraw
     ? foldRemainingIntoGroupTwo(initialWheelOrder, initialRemaining, seededRunnerUp, halfSize)
-    : { wheelOrder: initialWheelOrder, remaining: initialRemaining, seededRunnerUp };
+    : { wheelOrder: initialWheelOrder, remaining: initialRemaining, seededRunnerUp: balancedDraw ? null : seededRunnerUp };
 
   const singleBuild = groupMode === "one" ? buildRoundRobinMatches(shuffle(allPlayers)) : null;
   // Small brackets (2-4 players) can have round 1 already BE the semi-final
@@ -2261,6 +2297,7 @@ function startNewTournament() {
     // wheelOrder starts with the seeded champion already occupying the first
     // group-one seat (if any); seededRunnerUp is held separately and only
     // appended once group one fills up, so it lands in group two.
+    ...(balancedDraw ? { balancedDraw } : {}),
     wheelOrder: folded.wheelOrder,
     seededRunnerUp: folded.seededRunnerUp,
     remaining: folded.remaining,
@@ -2713,7 +2750,9 @@ function spinWheel() {
     const orderWithWinner = [...cur.wheelOrder, winner];
     const remainingAfterWinner = remaining.filter((_, i) => i !== winnerIdx);
     const halfSize = Math.ceil(cur.players.length / 2);
-    const folded = foldRemainingIntoGroupTwo(orderWithWinner, remainingAfterWinner, cur.seededRunnerUp || null, halfSize);
+    const folded = cur.balancedDraw
+      ? { wheelOrder: orderWithWinner, remaining: remainingAfterWinner, seededRunnerUp: null }
+      : foldRemainingIntoGroupTwo(orderWithWinner, remainingAfterWinner, cur.seededRunnerUp || null, halfSize);
 
     // Only clear the "spinning" flag once the new state is actually saved.
     // A background poll must not restore the old pool while this
@@ -2730,8 +2769,12 @@ function proceedToGroups() {
   const cur = appState.current;
   if (!cur || cur.remaining.length > 0 || cur.wheelOrder.length !== cur.players.length || wheelUi.spinning) return;
   const halfSize = Math.ceil(cur.players.length / 2);
-  const gA = cur.wheelOrder.slice(0, halfSize);
-  const gB = cur.wheelOrder.slice(halfSize);
+  const gA = cur.balancedDraw
+    ? cur.players.filter(p => cur.balancedDraw.aIds.includes(p.id))
+    : cur.wheelOrder.slice(0, halfSize);
+  const gB = cur.balancedDraw
+    ? cur.players.filter(p => cur.balancedDraw.bIds.includes(p.id))
+    : cur.wheelOrder.slice(halfSize);
   const buildA = buildRoundRobinMatches(gA);
   const buildB = buildRoundRobinMatches(gB);
   updateCurrent({
@@ -3840,6 +3883,27 @@ function registerStageHtml() {
     </div>
 
     ${seedingBoxHtml}
+    ${usesTwoGroups ? (() => {
+      const balancedOn = window.__balancedDraw === true;
+      const preview = balancedOn && confirmed.length >= 4
+        ? balancedGroupSplit(confirmed.map(m => ({ id:m.id, name:m.name, club:m.club })),
+            championConfirmed && useSeeding ? confirmed.find(m => m.id === appState.lastChampion.id) : null,
+            runnerUpConfirmed && useSeeding ? confirmed.find(m => m.id === appState.lastRunnerUp.id) : null)
+        : null;
+      return `<div class="seeding-card">
+        <div class="seeding-icon"><span aria-hidden="true" style="font-size:20px">⚖️</span></div>
+        <div class="seeding-copy">
+          <strong>تقسيم متوازن بالتصنيف</strong>
+          <span>${preview
+            ? `متوسط قوة المجموعة الأولى ${preview.avgA} مقابل ${preview.avgB} للثانية — القرعة تبقى دوارة، والتوزيع متوازن`
+            : "المجموعتان بمتوسط قوة متقارب حسب تصنيف اللاعبين، والقرعة الدوارة كما هي"}</span>
+        </div>
+        <label class="seeding-switch">
+          <input type="checkbox" id="balancedToggle" ${balancedOn ? "checked" : ""} onchange="setBalancedDraw(this.checked)">
+          <span></span>
+        </label>
+      </div>`;
+    })() : ""}
 
     <div class="setup-start-panel">
       <div class="setup-start-copy">
@@ -3861,9 +3925,13 @@ function wheelStageHtml() {
   const remaining = cur.remaining;
   const wheelOrder = cur.wheelOrder;
   const halfSize = Math.ceil(players.length / 2);
-  const groupA = wheelOrder.slice(0, halfSize);
-  const groupB = wheelOrder.slice(halfSize);
-  const colors = ["#F7D36B","#2E5C99","#CF4650","#E9EEF5","#34B98A","#9A6FE8","#F39B45","#4CBFE8"];
+  const groupA = cur.balancedDraw
+    ? wheelOrder.filter(p => cur.balancedDraw.aIds.includes(p.id))
+    : wheelOrder.slice(0, halfSize);
+  const groupB = cur.balancedDraw
+    ? wheelOrder.filter(p => cur.balancedDraw.bIds.includes(p.id))
+    : wheelOrder.slice(halfSize);
+  const colors = ["#FF8A5C","#7B2D5B","#FFB26B","#3DDC97","#C77DFF","#F2D5A7","#E85D75","#5B2140"];
   const n = remaining.length;
   const drawnCount = wheelOrder.length;
   const total = players.length;
@@ -5627,6 +5695,10 @@ window.setGroupMode = function(mode) {
 };
 window.setUseSeeding = function(checked) {
   window.__useSeeding = checked;
+  render();
+};
+window.setBalancedDraw = function(checked) {
+  window.__balancedDraw = checked;
   render();
 };
 window.setView = function(v) {

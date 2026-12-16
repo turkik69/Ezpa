@@ -1,0 +1,39 @@
+-- EZPA Thursday attendance reminder
+-- Run ONCE in Supabase Dashboard -> SQL Editor -> New query -> Run.
+-- Sends a push every Thursday 18:00 Asia/Muscat (14:00 UTC) to members
+-- who have not confirmed attendance yet (guests excluded).
+
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+select cron.unschedule('ezpa-thursday-reminder')
+where exists (select 1 from cron.job where jobname = 'ezpa-thursday-reminder');
+
+select cron.schedule(
+  'ezpa-thursday-reminder',
+  '0 14 * * 4',
+  $job$
+  select net.http_post(
+    url := 'https://eooytvurkabmiooknbgk.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'apikey', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVvb3l0dnVya2FibWlvb2tuYmdrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwODY1NDcsImV4cCI6MjA5ODY2MjU0N30.deedSR1LO626DI42ANa6R9PX4USMZR_ss9SVrL_BR7s',
+      'Authorization', 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVvb3l0dnVya2FibWlvb2tuYmdrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwODY1NDcsImV4cCI6MjA5ODY2MjU0N30.deedSR1LO626DI42ANa6R9PX4USMZR_ss9SVrL_BR7s'
+    ),
+    body := jsonb_build_object(
+      'title', '⚽ ليلة العزبة بكرة!',
+      'body', 'لسه ما أكدت حضورك. ادخل التطبيق وأكد عشان نجهز القرعة 🔥',
+      'memberIds', coalesce((
+        select jsonb_agg(id) from public.ezba_league_members
+        where coalesce(confirmed, false) = false
+          and coalesce(is_guest, false) = false
+      ), '[]'::jsonb),
+      'url', './index.html#members',
+      'tag', 'ezba-thursday-reminder'
+    )
+  );
+  $job$
+);
+
+-- Verify: should list the job with schedule '0 14 * * 4'
+select jobname, schedule, active from cron.job where jobname = 'ezpa-thursday-reminder';

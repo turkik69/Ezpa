@@ -132,35 +132,52 @@
           vib.start(t+at+.12);vib.stop(t+at+sec+.03);
         });
       };
-      // Referee pea-whistle: ~2.4kHz carrier trilled at ~34Hz + breath.
+      // Sharp referee whistle, modelled on a real Fox-40 style whistle:
+      // two slightly detuned chambers around 3.1kHz beating against each
+      // other, a fast deep pea trill, inharmonic partials and loud breath
+      // noise, with an instant attack and a pitch chirp at the start.
       const whistle=(at,sec,volume)=>{
         const start=t+at;
         const master=ctx.createGain();
         master.gain.setValueAtTime(.0001,start);
-        master.gain.exponentialRampToValueAtTime(volume,start+.03);
-        master.gain.setValueAtTime(volume,start+sec-.09);
+        master.gain.exponentialRampToValueAtTime(volume,start+.012);
+        master.gain.setValueAtTime(volume,start+sec-.07);
         master.gain.exponentialRampToValueAtTime(.0001,start+sec);
-        master.connect(out);
-        const trill=ctx.createOscillator(),trillGain=ctx.createGain();
-        trill.type='sine';trill.frequency.value=34;
-        trillGain.gain.value=volume*.55;
-        trill.connect(trillGain);trillGain.connect(master.gain);
+        const presence=ctx.createBiquadFilter();
+        presence.type='peaking';presence.frequency.value=3200;presence.Q.value=.8;presence.gain.value=6;
+        master.connect(presence);presence.connect(out);
+        // Deep fast trill (the pea rattling), near-square modulation.
+        const trill=ctx.createOscillator(),trillGain=ctx.createGain(),trillShape=ctx.createWaveShaper();
+        trill.type='sine';trill.frequency.value=46;
+        trillShape.curve=new Float32Array([-1,-.85,-.4,0,.4,.85,1]);
+        trillGain.gain.value=volume*.62;
+        trill.connect(trillShape);trillShape.connect(trillGain);trillGain.connect(master.gain);
         trill.start(start);trill.stop(start+sec+.02);
-        [[2380,.9],[4760,.16],[1190,.10]].forEach(([hz,amt])=>{
+        // Twin chambers + inharmonic partials, each with its own jitter.
+        [[3090,.85],[3175,.8],[6180,.28],[4650,.18],[1545,.07]].forEach(([hz,amt])=>{
           const o=ctx.createOscillator(),g=ctx.createGain();
           o.type='sine';
-          o.frequency.setValueAtTime(hz*.94,start);
-          o.frequency.exponentialRampToValueAtTime(hz,start+.05);
-          o.frequency.setValueAtTime(hz,start+sec-.08);
-          o.frequency.exponentialRampToValueAtTime(hz*.9,start+sec);
+          o.frequency.setValueAtTime(hz*.9,start);
+          o.frequency.exponentialRampToValueAtTime(hz,start+.035);
+          o.frequency.setValueAtTime(hz,start+sec-.06);
+          o.frequency.exponentialRampToValueAtTime(hz*.93,start+sec);
+          const jitter=ctx.createOscillator(),jg=ctx.createGain();
+          jitter.frequency.value=11+Math.random()*7;jg.gain.value=hz*.004;
+          jitter.connect(jg);jg.connect(o.frequency);
           g.gain.value=amt;
-          o.connect(g);g.connect(master);o.start(start);o.stop(start+sec+.02);
+          o.connect(g);g.connect(master);
+          o.start(start);o.stop(start+sec+.02);
+          jitter.start(start);jitter.stop(start+sec+.02);
         });
-        const breath=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),bg=ctx.createGain();
-        breath.buffer=noiseBuffer(sec+.05);
-        bp.type='bandpass';bp.frequency.value=2380;bp.Q.value=7;bg.gain.value=.55;
-        breath.connect(bp);bp.connect(bg);bg.connect(master);
-        breath.start(start);breath.stop(start+sec+.02);
+        // Breath: loud narrowband noise around the fundamental plus a
+        // broader hiss, both chopped by the same trill via the master.
+        [[3120,5,.75],[5200,1.2,.22]].forEach(([hz,q,amt])=>{
+          const breath=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),bg=ctx.createGain();
+          breath.buffer=noiseBuffer(sec+.05);
+          bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;bg.gain.value=amt;
+          breath.connect(bp);bp.connect(bg);bg.connect(master);
+          breath.start(start);breath.stop(start+sec+.02);
+        });
       };
       if(kind==='draw'){
         noise(0,1.15,{from:420,to:2600,q:1.1,vol:.3,attack:.7});
@@ -180,7 +197,7 @@
       }
       if(kind==='kickoff'){
         crowd(0,1.6,.16);
-        whistle(.28,.95,.55);
+        whistle(.28,.95,.72);
         drum(1.28,.7,160);
       }
       if(kind==='advance'){
@@ -192,14 +209,14 @@
         [0,.42,.84,1.18].forEach((at,i)=>drum(at,.55+i*.13,105));
         crowd(0,2.4,.2);
         brass(1.5,392,.5,.2);brass(1.5,587,.5,.16);
-        whistle(2.08,.5,.42);
+        whistle(2.08,.5,.58);
       }
       if(kind==='win'){
         crowd(0,3.4,.3);
         [0,.2,.4,.68,1.05].forEach(at=>drum(at,.65,165));
         [[523,0,.2],[523,.2,.16],[659,.4,.26],[784,.68,.36],[1046,1.05,.85],[784,1.05,.85],[659,1.05,.85]]
           .forEach(([hz,at,sec])=>brass(at,hz,sec,.24));
-        whistle(2.0,.32,.45);whistle(2.42,.32,.45);whistle(2.84,.7,.5);
+        whistle(2.0,.32,.6);whistle(2.42,.32,.6);whistle(2.84,.7,.66);
         for(let i=0;i<16;i++)noise(1.05+Math.random()*1.4,.06,{type:'highpass',from:2600,vol:.2,attack:.003});
       }
     }catch{}

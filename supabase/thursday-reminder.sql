@@ -13,6 +13,11 @@ select cron.schedule(
   'ezpa-thursday-reminder',
   '0 14 * * 4',
   $job$
+  with pending_members as (
+    select jsonb_agg(id) as member_ids from public.ezba_league_members
+    where coalesce(confirmed, false) = false
+      and coalesce(is_guest, false) = false
+  )
   select net.http_post(
     url := 'https://eooytvurkabmiooknbgk.supabase.co/functions/v1/send-push',
     headers := jsonb_build_object(
@@ -23,15 +28,13 @@ select cron.schedule(
     body := jsonb_build_object(
       'title', '⚽ ليلة العزبة بكرة!',
       'body', 'لسه ما أكدت حضورك. ادخل التطبيق وأكد عشان نجهز القرعة 🔥',
-      'memberIds', coalesce((
-        select jsonb_agg(id) from public.ezba_league_members
-        where coalesce(confirmed, false) = false
-          and coalesce(is_guest, false) = false
-      ), '[]'::jsonb),
+      'memberIds', member_ids,
       'url', './index.html#members',
       'tag', 'ezba-thursday-reminder'
     )
-  );
+  )
+  from pending_members
+  where member_ids is not null;
   $job$
 );
 

@@ -1,0 +1,103 @@
+/* EZPA Effects v1 — sunset embers, goal bursts, champion confetti.
+   Presentation only. Respects prefers-reduced-motion. */
+
+.ezfx-embers{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.ezfx-embers i{
+  position:absolute;bottom:-12px;border-radius:50%;
+  background:radial-gradient(circle,#ffd9b0 0%,#ff8a5c 55%,transparent 72%);
+  opacity:0;animation:ezfx-rise linear infinite;will-change:transform,opacity;
+}
+@keyframes ezfx-rise{
+  0%{transform:translate3d(0,0,0) scale(1);opacity:0}
+  12%{opacity:.75}
+  55%{opacity:.45}
+  100%{transform:translate3d(var(--drift,30px),-105vh,0) scale(.35);opacity:0}
+}
+
+/* Header title shimmer */
+h1{
+  background-size:220% 100%!important;
+  animation:ezfx-shimmer 7s ease-in-out infinite;
+}
+@keyframes ezfx-shimmer{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+
+/* View entrance on tab switch */
+body.ezfx-enter .card{animation:ezfx-card-in .55s cubic-bezier(.2,.9,.25,1.15) both}
+body.ezfx-enter .card:nth-of-type(2){animation-delay:.06s}
+body.ezfx-enter .card:nth-of-type(3){animation-delay:.12s}
+body.ezfx-enter .card:nth-of-type(4){animation-delay:.18s}
+@keyframes ezfx-card-in{
+  from{opacity:0;transform:translateY(18px) scale(.985)}
+  to{opacity:1;transform:none}
+}
+
+/* Button press + ripple */
+.cta-btn,.spin-btn,.tab-btn,.primary-btn{position:relative;overflow:hidden}
+.cta-btn:active,.spin-btn:active,.primary-btn:active{transform:scale(.97)}
+.ezfx-ripple{
+  position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,233,214,.55),transparent 65%);
+  transform:translate(-50%,-50%) scale(0);animation:ezfx-ripple .6s ease-out forwards;
+}
+@keyframes ezfx-ripple{to{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+
+/* Goal burst */
+.ezfx-goal{
+  position:fixed;z-index:9998;pointer-events:none;transform:translate(-50%,-50%);
+  font-family:'Cairo',sans-serif;font-weight:900;font-size:30px;color:#ffb26b;
+  text-shadow:0 2px 18px rgba(255,138,92,.75),0 1px 2px rgba(0,0,0,.6);
+  animation:ezfx-goal-pop 1.25s cubic-bezier(.2,.9,.3,1) forwards;white-space:nowrap;
+}
+@keyframes ezfx-goal-pop{
+  0%{opacity:0;transform:translate(-50%,-30%) scale(.5) rotate(-6deg)}
+  22%{opacity:1;transform:translate(-50%,-85%) scale(1.18) rotate(2deg)}
+  45%{transform:translate(-50%,-105%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-190%) scale(.92)}
+}
+.ezfx-spark{
+  position:fixed;z-index:9998;pointer-events:none;width:7px;height:7px;border-radius:50%;
+  transform:translate(-50%,-50%);animation:ezfx-spark-fly .85s ease-out forwards;
+}
+@keyframes ezfx-spark-fly{
+  to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2);opacity:0}
+}
+.match-row.ezfx-flash{animation:ezfx-row-flash 1s ease-out}
+@keyframes ezfx-row-flash{
+  0%{box-shadow:0 0 0 2px rgba(255,138,92,.95),0 0 34px rgba(255,138,92,.65)}
+  100%{box-shadow:0 14px 30px rgba(0,0,0,.28)}
+}
+
+/* Winner glow breathing */
+.match-row .match-name.ez3-winner-name{animation:ezfx-winner-glow 2.6s ease-in-out infinite}
+@keyframes ezfx-winner-glow{
+  0%,100%{text-shadow:0 0 6px rgba(255,138,92,.35)}
+  50%{text-shadow:0 0 18px rgba(255,138,92,.9)}
+}
+
+/* Confetti canvas */
+.ezfx-confetti{position:fixed;inset:0;pointer-events:none;z-index:9999}
+
+/* What's-new sheet */
+.ezfx-whatsnew{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  width:min(92vw,430px);z-index:9997;border-radius:24px;padding:18px;
+  background:radial-gradient(circle at 85% -10%,rgba(255,138,92,.34),transparent 46%),linear-gradient(155deg,#3d1845,#1d0c26);
+  border:1px solid rgba(255,138,92,.45);color:#ffe9d6;
+  box-shadow:0 24px 60px rgba(0,0,0,.55);animation:ezfx-sheet-in .5s cubic-bezier(.2,.9,.25,1.2);
+}
+@keyframes ezfx-sheet-in{from{opacity:0;transform:translate(-50%,26px)}to{opacity:1;transform:translate(-50%,0)}}
+.ezfx-whatsnew h2{margin:0 0 6px;font-family:'Cairo',sans-serif;font-size:21px;color:#ffb26b}
+.ezfx-whatsnew p{margin:0 0 12px;color:#c9a7b8;font-size:14px;line-height:1.7}
+.ezfx-whatsnew button{
+  width:100%;min-height:46px;border:0;border-radius:14px;font-weight:900;font-size:15px;
+  background:linear-gradient(135deg,#ffb26b,#ff8a5c);color:#2b1206;cursor:pointer;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .ezfx-embers,.ezfx-confetti{display:none}
+  h1,.match-row .match-name.ez3-winner-name{animation:none}
+  body.ezfx-enter .card{animation:none}
+}

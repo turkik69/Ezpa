@@ -1,0 +1,58 @@
+/* EZPA Player Stage v1 — animated warm-up stage (sunset identity). */
+.ezps-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(12,4,20,.78);backdrop-filter:blur(6px)}
+.ezps-stage{position:relative;width:min(94vw,400px);max-height:92vh;overflow:auto;text-align:center;color:#ffe9d6;background:linear-gradient(180deg,#3a1747,#1d0b2a 62%,#14081f);border:1px solid rgba(255,178,107,.45);border-radius:26px;padding:22px 18px 18px;box-shadow:0 24px 60px rgba(0,0,0,.55);animation:ezps-in .35s ease both}
+@keyframes ezps-in{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.ezps-lights{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 34% at 50% 0%,rgba(255,138,92,.4),transparent 70%),radial-gradient(80% 30% at 50% 100%,rgba(61,220,151,.16),transparent 70%)}
+.ezps-kicker{margin:0;font-weight:900;color:#ffb26b;letter-spacing:.02em}
+.ezps-body{width:min(72vw,280px);height:auto;margin:6px auto 0;display:block}
+.ezps-number{font-size:44px;font-weight:900;font-family:inherit}
+.ezps-shadow{fill:rgba(0,0,0,.4);transform-origin:150px 356px;animation:ezps-shadow 6s ease-in-out infinite}
+.ezps-figure{transform-origin:150px 340px;animation:ezps-bounce 6s ease-in-out infinite}
+.ezps-arm-l{transform-origin:122px 124px;animation:ezps-arm-l 6s ease-in-out infinite}
+.ezps-arm-r{transform-origin:178px 124px;animation:ezps-arm-r 6s ease-in-out infinite}
+.ezps-leg-l{transform-origin:136px 244px;animation:ezps-leg-l 6s ease-in-out infinite}
+.ezps-leg-r{transform-origin:164px 244px;animation:ezps-leg-r 6s ease-in-out infinite}
+.ezps-ball{transform-origin:228px 338px;animation:ezps-ball 1.1s ease-in-out infinite alternate}
+/* Warm-up cycle, 6s: jumping jacks -> arm circles -> leg swings -> high knees */
+@keyframes ezps-bounce{
+  0%,8%,16%,24%{transform:translateY(0)}4%,12%,20%{transform:translateY(-14px)}
+  28%,46%{transform:translateY(0)}
+  50%,58%,66%,74%{transform:translateY(-4px)}54%,62%,70%{transform:translateY(0)}
+  78%,86%,94%{transform:translateY(-10px)}82%,90%,98%{transform:translateY(0)}
+  100%{transform:translateY(0)}}
+@keyframes ezps-shadow{
+  0%,8%,16%,24%,28%,46%,54%,62%,70%,82%,90%,98%,100%{transform:scaleX(1);opacity:1}
+  4%,12%,20%,78%,86%,94%{transform:scaleX(.78);opacity:.6}}
+@keyframes ezps-arm-l{
+  0%,8%,16%,24%{transform:rotate(0deg)}4%,12%,20%{transform:rotate(128deg)}
+  28%{transform:rotate(0deg)}37%{transform:rotate(180deg)}46%{transform:rotate(360deg)}
+  50%,74%{transform:rotate(18deg)}
+  78%,94%{transform:rotate(-38deg)}86%{transform:rotate(38deg)}
+  100%{transform:rotate(0deg)}}
+@keyframes ezps-arm-r{
+  0%,8%,16%,24%{transform:rotate(0deg)}4%,12%,20%{transform:rotate(-128deg)}
+  28%{transform:rotate(0deg)}37%{transform:rotate(-180deg)}46%{transform:rotate(-360deg)}
+  50%,74%{transform:rotate(-18deg)}
+  78%,94%{transform:rotate(38deg)}86%{transform:rotate(-38deg)}
+  100%{transform:rotate(0deg)}}
+@keyframes ezps-leg-l{
+  0%,8%,16%,24%{transform:rotate(0deg)}4%,12%,20%{transform:rotate(17deg)}
+  28%,46%{transform:rotate(0deg)}
+  50%,66%{transform:rotate(30deg)}58%,74%{transform:rotate(-14deg)}
+  78%,94%{transform:rotate(42deg)}86%{transform:rotate(0deg)}
+  100%{transform:rotate(0deg)}}
+@keyframes ezps-leg-r{
+  0%,8%,16%,24%{transform:rotate(0deg)}4%,12%,20%{transform:rotate(-17deg)}
+  28%,46%{transform:rotate(0deg)}
+  50%,66%{transform:rotate(-14deg)}58%,74%{transform:rotate(30deg)}
+  78%,94%{transform:rotate(0deg)}86%{transform:rotate(-42deg)}
+  100%{transform:rotate(0deg)}}
+@keyframes ezps-ball{from{transform:translateY(0) rotate(0deg)}to{transform:translateY(-26px) rotate(38deg)}}
+.ezps-name{margin:2px 0 0;font-size:26px;font-weight:900}
+.ezps-meta{margin:4px 0 0;color:#c9a7b8;font-weight:700}
+.ezps-stats{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.ezps-stats span{background:rgba(255,233,214,.08);border:1px solid rgba(255,178,107,.3);border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px}
+.ezps-close{margin-top:16px;border:0;border-radius:14px;padding:12px 34px;font:inherit;font-weight:900;font-size:16px;color:#2b1206;background:linear-gradient(135deg,#ffb26b,#ff8a5c);cursor:pointer}
+@media (prefers-reduced-motion:reduce){
+  .ezps-figure,.ezps-arm-l,.ezps-arm-r,.ezps-leg-l,.ezps-leg-r,.ezps-ball,.ezps-shadow{animation:none}
+}

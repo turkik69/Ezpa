@@ -669,7 +669,7 @@
 <link rel="stylesheet" href="identity-v3.css?v=identity-20261216">
 <link rel="stylesheet" href="player-cards-v1.css?v=cards-20261216">
 <link rel="stylesheet" href="theme-sunset.css?v=sunset-20261216">
-<link rel="stylesheet" href="effects-v1.css?v=effects-20261216">
+<link rel="stylesheet" href="effects-v1.css?v=h2h-20261216">
 </head>
 <body>
   <div class="floodlight-glow"></div>
@@ -5581,6 +5581,125 @@ async function shareNightSummary(){
 }
 window.shareNightSummary=shareNightSummary;
 
+// ===== Head-to-head: full meeting history between any two players =====
+function headToHeadData(idA,idB){
+  const meetings=[];
+  (appState.archive||[]).forEach(t=>{
+    (t.ratingMatches||[]).forEach(m=>{
+      const pair=[m.a?.id,m.b?.id];
+      if(!pair.includes(idA)||!pair.includes(idB)||idA===idB)return;
+      if(!Number.isInteger(m.scoreA)||!Number.isInteger(m.scoreB))return;
+      const aIsFirst=m.a.id===idA;
+      meetings.push({
+        tournament:t.name||"بطولة عزبة", finishedAt:t.finishedAt||"",
+        goalsA:aIsFirst?m.scoreA:m.scoreB, goalsB:aIsFirst?m.scoreB:m.scoreA,
+        pens:Number.isInteger(m.penA)&&Number.isInteger(m.penB)
+          ? {a:aIsFirst?m.penA:m.penB,b:aIsFirst?m.penB:m.penA} : null,
+        knockout:m.kind==="knockout",
+      });
+    });
+  });
+  meetings.sort((x,y)=>String(y.finishedAt).localeCompare(String(x.finishedAt)));
+  const winsA=meetings.filter(m=>m.goalsA>m.goalsB||(m.goalsA===m.goalsB&&m.pens&&m.pens.a>m.pens.b)).length;
+  const winsB=meetings.filter(m=>m.goalsB>m.goalsA||(m.goalsA===m.goalsB&&m.pens&&m.pens.b>m.pens.a)).length;
+  const draws=meetings.length-winsA-winsB;
+  const goalsA=meetings.reduce((n,m)=>n+m.goalsA,0);
+  const goalsB=meetings.reduce((n,m)=>n+m.goalsB,0);
+  let streak={side:null,count:0};
+  for(const m of meetings){
+    const side=m.goalsA>m.goalsB||(m.pens&&m.pens.a>m.pens.b)?"A"
+      :m.goalsB>m.goalsA||(m.pens&&m.pens.b>m.pens.a)?"B":null;
+    if(!side)break;
+    if(!streak.side)streak={side,count:1};
+    else if(streak.side===side)streak.count++;
+    else break;
+  }
+  const biggest=meetings.reduce((best,m)=>{
+    const diff=Math.abs(m.goalsA-m.goalsB);
+    return !best||diff>best.diff?{...m,diff}:best;
+  },null);
+  return {meetings,winsA,winsB,draws,goalsA,goalsB,streak,biggest,
+          knockouts:meetings.filter(m=>m.knockout).length};
+}
+
+function headToHeadHtml(){
+  const pool=members.filter(m=>!m.is_guest);
+  if(pool.length<2)return "";
+  const rated=officialPlayerRatings(appState.archive||[],null,members);
+  const state=window.__h2h||{};
+  const idA=pool.some(m=>m.id===state.a)?state.a:(rated[0]?.id||pool[0].id);
+  const idB=pool.some(m=>m.id===state.b&&m.id!==idA)?state.b
+    :(rated.find(p=>p.id!==idA)?.id||pool.find(m=>m.id!==idA).id);
+  const nameOf=id=>pool.find(m=>m.id===id)?.name||"—";
+  const d=headToHeadData(idA,idB);
+  const options=selected=>pool.map(m=>
+    `<option value="${escapeHtml(m.id)}" ${m.id===selected?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
+  const leader=d.winsA===d.winsB?"التعادل سيد الموقف ⚖️"
+    :`الأفضلية لـ ${escapeHtml(nameOf(d.winsA>d.winsB?idA:idB))} 🔥`;
+  const lastFive=d.meetings.slice(0,5).map(m=>{
+    const date=m.finishedAt?new Intl.DateTimeFormat("ar-OM",{timeZone:"Asia/Muscat",day:"numeric",month:"long"})
+      .format(new Date(m.finishedAt)):"";
+    return `<div class="h2h-meeting">
+      <span class="h2h-meeting-meta">${escapeHtml(m.tournament)}${date?" · "+date:""}${m.knockout?" · إقصائية":""}</span>
+      <strong dir="ltr">${m.goalsA} - ${m.goalsB}</strong>
+      ${m.pens?`<small>ترجيح <span dir="ltr">${m.pens.a} - ${m.pens.b}</span></small>`:""}
+    </div>`;
+  }).join("");
+  return `<section class="card h2h-card" aria-label="سجل المواجهات المباشرة">
+    <div class="friday-head"><div>
+      <p class="friday-overline">عزبة · الندية</p>
+      <h2>المواجهات المباشرة ⚔️</h2>
+    </div></div>
+    <div class="h2h-pickers">
+      <select aria-label="اللاعب الأول" onchange="setHeadToHead('a',this.value)">${options(idA)}</select>
+      <span class="h2h-vs">ضد</span>
+      <select aria-label="اللاعب الثاني" onchange="setHeadToHead('b',this.value)">${options(idB)}</select>
+    </div>
+    ${d.meetings.length===0
+      ? `<p class="friday-note">ما تقابلا في بطولة مؤرشفة بعد. أول مواجهة بتكتب التاريخ ✍️</p>`
+      : `<div class="h2h-score">
+          <div><strong>${d.winsA}</strong><small>فوز ${escapeHtml(nameOf(idA))}</small></div>
+          <div class="h2h-draws"><strong>${d.draws}</strong><small>تعادل</small></div>
+          <div><strong>${d.winsB}</strong><small>فوز ${escapeHtml(nameOf(idB))}</small></div>
+        </div>
+        <p class="h2h-leader">${leader}</p>
+        <div class="h2h-facts">
+          <span>تقابلا <b>${d.meetings.length}</b> مرة</span>
+          <span>الأهداف <b dir="ltr">${d.goalsA} - ${d.goalsB}</b></span>
+          ${d.knockouts?`<span>منها <b>${d.knockouts}</b> إقصائية</span>`:""}
+          ${d.streak.count>=2?`<span>سلسلة حالية: <b>${d.streak.count}</b> انتصارات لـ ${escapeHtml(nameOf(d.streak.side==="A"?idA:idB))} 🔥</span>`:""}
+          ${d.biggest&&d.biggest.diff>=3?`<span>أكبر فوز: <b dir="ltr">${d.biggest.goalsA} - ${d.biggest.goalsB}</b> في ${escapeHtml(d.biggest.tournament)}</span>`:""}
+        </div>
+        <h3 class="h2h-last-title">آخر المواجهات</h3>
+        <div class="h2h-meetings">${lastFive}</div>
+        <button class="cta-btn" type="button" onclick="shareHeadToHead()">مشاركة سجل المواجهات</button>
+        <p id="h2h-share-note" class="friday-note" role="status"></p>`}
+  </section>`;
+}
+
+window.setHeadToHead=function(side,id){
+  window.__h2h={...(window.__h2h||{}),[side]:id};
+  render();
+};
+window.shareHeadToHead=async function(){
+  const pool=members.filter(m=>!m.is_guest);
+  const state=window.__h2h||{};
+  const rated=officialPlayerRatings(appState.archive||[],null,members);
+  const idA=pool.some(m=>m.id===state.a)?state.a:rated[0]?.id;
+  const idB=pool.some(m=>m.id===state.b&&m.id!==idA)?state.b:rated.find(p=>p.id!==idA)?.id;
+  if(!idA||!idB)return;
+  const nameOf=id=>pool.find(m=>m.id===id)?.name||"—";
+  const d=headToHeadData(idA,idB);
+  const text=`⚔️ المواجهات المباشرة في دوري أبطال العزبة\n${nameOf(idA)} ضد ${nameOf(idB)}\nالفوز: ${d.winsA} - ${d.winsB} · التعادل: ${d.draws}\nالأهداف: ${d.goalsA} - ${d.goalsB} في ${d.meetings.length} مواجهة`;
+  const status=document.getElementById("h2h-share-note");
+  try{
+    if(typeof navigator.share==="function")await navigator.share({title:"المواجهات المباشرة | عزبة",text});
+    else if(navigator.clipboard){await navigator.clipboard.writeText(text);if(status)status.textContent="نُسخ سجل المواجهات.";}
+  }catch(error){
+    if(error?.name!=="AbortError"&&status)status.textContent="لم تكتمل المشاركة.";
+  }
+};
+
 window.openFridayAwards=openFridayAwards;
 window.shareFridayAwards=shareFridayAwards;
 window.saveFridayAwardsCard=saveFridayAwardsCard;
@@ -5773,7 +5892,7 @@ function render() {
       <main>
         ${view === "members" ? membersStageHtml() : ""}
         ${view === "tournament" ? `${window.EzpaMatchday ? `<div class="ezfx-entry"><button class="ezfx-btn" type="button" onclick="openMatchdayPreview()">جرّب مؤثرات البطولة</button><button class="ezfx-btn" data-ezfx-sound type="button" onclick="window.EzpaMatchday.toggleSound()"></button></div>` : ""}${tournamentFlowHtml()}` : ""}
-        ${view === "stats" ? fridayAwardsHtml() + statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
+        ${view === "stats" ? fridayAwardsHtml() + headToHeadHtml() + statsPanelHtml(appState.archive.filter(t => t.isOfficial !== false), false) : ""}
         ${view === "ratings" ? playerRatingsPageHtml() : ""}
         ${view === "friendly" ? friendlyTournamentsPageHtml() : ""}
         ${view === "profile" ? profilePageHtml() : ""}

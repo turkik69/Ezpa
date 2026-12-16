@@ -72,9 +72,69 @@
         g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(volume,t+at+.015);g.gain.exponentialRampToValueAtTime(.0001,t+at+sec);
         o.connect(g).connect(ctx.destination);o.start(t+at);o.stop(t+at+sec+.025);
       };
-      if(kind==='draw'){[0,.15,.28,.38,.47,.55].forEach((a,i)=>note(a,520+i*55,.06,.055,'triangle'));}
+      const noiseBuffer=(sec)=>{const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*sec),ctx.sampleRate),d=b.getChannelData(0);
+        for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;};
+      // Real referee pea-whistle: ~2.4kHz carrier trilled by the pea at
+      // ~34Hz, plus breath noise through a narrow bandpass and a faint
+      // harmonic, with a fast attack and natural decay.
+      const whistle=(at,sec,volume)=>{
+        const start=t+at;
+        const master=ctx.createGain();
+        master.gain.setValueAtTime(.0001,start);
+        master.gain.exponentialRampToValueAtTime(volume,start+.03);
+        master.gain.setValueAtTime(volume,start+sec-.09);
+        master.gain.exponentialRampToValueAtTime(.0001,start+sec);
+        master.connect(ctx.destination);
+        const trill=ctx.createOscillator(),trillGain=ctx.createGain();
+        trill.type='sine';trill.frequency.value=34;
+        trillGain.gain.value=volume*.55;
+        trill.connect(trillGain);trillGain.connect(master.gain);
+        trill.start(start);trill.stop(start+sec+.02);
+        [[2380,.9],[4760,.16],[1190,.10]].forEach(([hz,amt])=>{
+          const o=ctx.createOscillator(),g=ctx.createGain();
+          o.type='sine';
+          o.frequency.setValueAtTime(hz*.94,start);
+          o.frequency.exponentialRampToValueAtTime(hz,start+.05);
+          o.frequency.setValueAtTime(hz,start+sec-.08);
+          o.frequency.exponentialRampToValueAtTime(hz*.9,start+sec);
+          g.gain.value=amt;
+          o.connect(g);g.connect(master);o.start(start);o.stop(start+sec+.02);
+        });
+        const breath=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),bg=ctx.createGain();
+        breath.buffer=noiseBuffer(sec+.05);
+        bp.type='bandpass';bp.frequency.value=2380;bp.Q.value=7;
+        bg.gain.value=.5;
+        breath.connect(bp);bp.connect(bg);bg.connect(master);
+        breath.start(start);breath.stop(start+sec+.02);
+      };
+      if(kind==='draw'){
+        // Draw reveal: accelerating ratchet clicks over a rising whoosh,
+        // like names tumbling in the drum before the first pick.
+        const whoosh=ctx.createBufferSource(),wf=ctx.createBiquadFilter(),wg=ctx.createGain();
+        whoosh.buffer=noiseBuffer(1.15);
+        wf.type='bandpass';wf.Q.value=1.1;
+        wf.frequency.setValueAtTime(420,t);
+        wf.frequency.exponentialRampToValueAtTime(2400,t+.85);
+        wg.gain.setValueAtTime(.0001,t);
+        wg.gain.exponentialRampToValueAtTime(.16,t+.7);
+        wg.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+        whoosh.connect(wf);wf.connect(wg);wg.connect(ctx.destination);
+        whoosh.start(t);whoosh.stop(t+1.15);
+        let at=0,gap=.16;
+        for(let i=0;i<14;i++){
+          const click=ctx.createBufferSource(),cf=ctx.createBiquadFilter(),cg=ctx.createGain();
+          click.buffer=noiseBuffer(.05);
+          cf.type='highpass';cf.frequency.value=1800;
+          cg.gain.setValueAtTime(.22,t+at);
+          cg.gain.exponentialRampToValueAtTime(.001,t+at+.045);
+          click.connect(cf);cf.connect(cg);cg.connect(ctx.destination);
+          click.start(t+at);click.stop(t+at+.05);
+          at+=gap;gap=Math.max(.045,gap*.86);
+        }
+        note(.95,784,.3,.09,'triangle');note(1.08,1046,.42,.1,'triangle');
+      }
       if(kind==='land'){note(0,285,.21,.15,'triangle',85);note(.045,735,.22,.07);}
-      if(kind==='kickoff'){note(.32,1160,.31,.093,'sine',1730);note(.65,1740,.18,.032,'sine',920);}
+      if(kind==='kickoff'){whistle(.3,.85,.34);}
       if(kind==='advance'){[330,440,590].forEach((hz,i)=>note(i*.12,hz,.24,.073,'triangle'));}
       if(kind==='final'||kind==='win'){
         const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.66),ctx.sampleRate), d=buffer.getChannelData(0);

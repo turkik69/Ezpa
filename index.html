@@ -679,7 +679,7 @@
 <script src="shield-v1.js?v=extra-20261214"></script>
 <script src="champions-v1.js?v=club-20261214a"></script>
 <script src="friday-awards-v1.js?v=friday-20261214a"></script>
-<script src="matchday-v1.js?v=night-20261214"></script>
+<script src="matchday-v1.js?v=whistle-20261216"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -2570,21 +2570,30 @@ function playTick(volume) {
     const output = wheelOutput(ctx);
     const t = ctx.currentTime;
     const strength = Math.max(0.48, Math.min(1, volume / 0.18));
-    // Two short, bright mechanical strikes remain audible on phone speakers.
-    [880, 1320].forEach((frequency, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i ? "triangle" : "square";
-      osc.frequency.setValueAtTime(frequency, t);
-      osc.frequency.exponentialRampToValueAtTime(frequency * 0.62, t + 0.055);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime((i ? 0.10 : 0.18) * strength, t + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
-      osc.connect(gain);
-      gain.connect(output);
-      osc.start(t);
-      osc.stop(t + 0.08);
-    });
+    // Mechanical ratchet click: a short noise snap through a highpass,
+    // plus a faint wooden body knock underneath.
+    const len = Math.ceil(ctx.sampleRate * 0.04);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const snap = ctx.createBufferSource();
+    snap.buffer = buffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass"; hp.frequency.value = 1700;
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.5 * strength, t);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    snap.connect(hp); hp.connect(snapGain); snapGain.connect(output);
+    snap.start(t); snap.stop(t + 0.045);
+    const knock = ctx.createOscillator();
+    const knockGain = ctx.createGain();
+    knock.type = "triangle";
+    knock.frequency.setValueAtTime(320, t);
+    knock.frequency.exponentialRampToValueAtTime(150, t + 0.05);
+    knockGain.gain.setValueAtTime(0.12 * strength, t);
+    knockGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+    knock.connect(knockGain); knockGain.connect(output);
+    knock.start(t); knock.stop(t + 0.06);
   } catch (e) {}
 }
 

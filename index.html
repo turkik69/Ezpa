@@ -679,7 +679,7 @@
 <script src="shield-v1.js?v=extra-20261214"></script>
 <script src="champions-v1.js?v=club-20261214a"></script>
 <script src="friday-awards-v1.js?v=friday-20261214a"></script>
-<script src="matchday-v1.js?v=whistle-20261216"></script>
+<script src="matchday-v1.js?v=sounds2-20261216"></script>
 <script>
 // Club logo map: club name (as stored in the members table) -> base64 data URI
 // Club logo map: club name (as stored in the members table) -> base64 data URI
@@ -2555,7 +2555,7 @@ function wheelOutput(ctx) {
     compressor.attack.value = 0.003;
     compressor.release.value = 0.16;
     const master = ctx.createGain();
-    master.gain.value = 0.95;
+    master.gain.value = 1.3;
     compressor.connect(master);
     master.connect(ctx.destination);
     wheelAudioBus = { context:ctx, input:compressor };
@@ -2581,7 +2581,7 @@ function playTick(volume) {
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass"; hp.frequency.value = 1700;
     const snapGain = ctx.createGain();
-    snapGain.gain.setValueAtTime(0.5 * strength, t);
+    snapGain.gain.setValueAtTime(0.85 * strength, t);
     snapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
     snap.connect(hp); hp.connect(snapGain); snapGain.connect(output);
     snap.start(t); snap.stop(t + 0.045);
@@ -2590,7 +2590,7 @@ function playTick(volume) {
     knock.type = "triangle";
     knock.frequency.setValueAtTime(320, t);
     knock.frequency.exponentialRampToValueAtTime(150, t + 0.05);
-    knockGain.gain.setValueAtTime(0.12 * strength, t);
+    knockGain.gain.setValueAtTime(0.22 * strength, t);
     knockGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
     knock.connect(knockGain); knockGain.connect(output);
     knock.start(t); knock.stop(t + 0.06);
@@ -2603,33 +2603,57 @@ function playLandThud() {
     const ctx = getAudioCtx();
     const output = wheelOutput(ctx);
     const t = ctx.currentTime + 0.01;
-    // A punchy landing, followed by a rising three-note victory cue.
-    [155, 94].forEach((frequency, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(frequency, t);
-      osc.frequency.exponentialRampToValueAtTime(i ? 48 : 60, t + 0.28);
-      gain.gain.setValueAtTime(i ? 0.30 : 0.58, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      osc.connect(gain);
-      gain.connect(output);
-      osc.start(t);
-      osc.stop(t + 0.33);
-    });
-    [523.25, 659.25, 783.99, 1046.50].forEach((frequency, i) => {
+    // Real drum stamp: membrane drop + stick snap, then a brass stab
+    // and a short crowd swell as the name lands.
+    const drum = ctx.createOscillator();
+    const drumGain = ctx.createGain();
+    drum.type = "sine";
+    drum.frequency.setValueAtTime(190, t);
+    drum.frequency.exponentialRampToValueAtTime(62, t + 0.26);
+    drumGain.gain.setValueAtTime(0.95, t);
+    drumGain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    drum.connect(drumGain); drumGain.connect(output);
+    drum.start(t); drum.stop(t + 0.38);
+    const noiseLen = Math.ceil(ctx.sampleRate * 0.9);
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) nd[i] = Math.random() * 2 - 1;
+    const snap = ctx.createBufferSource(); snap.buffer = noiseBuf;
+    const snapFilter = ctx.createBiquadFilter();
+    snapFilter.type = "bandpass"; snapFilter.frequency.value = 1500; snapFilter.Q.value = 0.8;
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.45, t);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    snap.connect(snapFilter); snapFilter.connect(snapGain); snapGain.connect(output);
+    snap.start(t); snap.stop(t + 0.16);
+    const crowd = ctx.createBufferSource(); crowd.buffer = noiseBuf;
+    const crowdFilter = ctx.createBiquadFilter();
+    crowdFilter.type = "bandpass"; crowdFilter.Q.value = 0.5;
+    crowdFilter.frequency.setValueAtTime(560, t + 0.05);
+    crowdFilter.frequency.exponentialRampToValueAtTime(820, t + 0.45);
+    const crowdGain = ctx.createGain();
+    crowdGain.gain.setValueAtTime(0.0001, t + 0.05);
+    crowdGain.gain.exponentialRampToValueAtTime(0.22, t + 0.32);
+    crowdGain.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    crowd.connect(crowdFilter); crowdFilter.connect(crowdGain); crowdGain.connect(output);
+    crowd.start(t + 0.05); crowd.stop(t + 0.95);
+    [659.25, 783.99, 1046.50].forEach((frequency, i) => {
       const start = t + 0.07 + i * 0.115;
-      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass"; filter.Q.value = 0.7;
+      filter.frequency.setValueAtTime(frequency * 2.2, start);
+      filter.frequency.exponentialRampToValueAtTime(frequency * 6, start + 0.07);
+      filter.frequency.exponentialRampToValueAtTime(frequency * 2.6, start + 0.4);
       const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = frequency;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(i === 3 ? 0.26 : 0.18, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + (i === 3 ? 0.55 : 0.25));
-      osc.connect(gain);
-      gain.connect(output);
-      osc.start(start);
-      osc.stop(start + (i === 3 ? 0.56 : 0.26));
+      gain.gain.exponentialRampToValueAtTime(i === 2 ? 0.34 : 0.27, start + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + (i === 2 ? 0.62 : 0.34));
+      filter.connect(gain); gain.connect(output);
+      [-7, 0, 7].forEach((detune) => {
+        const osc = ctx.createOscillator();
+        osc.type = "sawtooth"; osc.frequency.value = frequency; osc.detune.value = detune;
+        osc.connect(filter); osc.start(start); osc.stop(start + 0.65);
+      });
     });
   } catch (e) {}
 }
@@ -2638,37 +2662,54 @@ function playLandThud() {
 // A short celebratory trumpet-and-drum fanfare, entirely synthesized —
 // no external audio files or copyrighted material of any kind.
 function playFanfareNote(ctx, startTime, freq, duration, volume) {
-  // Two detuned sawtooth oscillators layered together approximate a bright
-  // brass/trumpet timbre far better than a single pure tone would.
-  [0, 6].forEach((detune) => {
+  // Brass section: three detuned saws through a swelling lowpass with
+  // vibrato, routed through the loud master bus.
+  const output = wheelOutput(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass"; filter.Q.value = 0.7;
+  filter.frequency.setValueAtTime(freq * 2.2, startTime);
+  filter.frequency.exponentialRampToValueAtTime(freq * 6, startTime + 0.07);
+  filter.frequency.exponentialRampToValueAtTime(freq * 2.6, startTime + duration);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.035);
+  gain.gain.setValueAtTime(volume, startTime + duration * 0.62);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+  filter.connect(gain); gain.connect(output);
+  [-7, 0, 7].forEach((detune) => {
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.value = freq;
-    osc.detune.value = detune;
-    gain.gain.setValueAtTime(0, startTime);
-    gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
-    gain.gain.setValueAtTime(volume, startTime + duration * 0.6);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + duration);
+    osc.type = "sawtooth"; osc.frequency.value = freq; osc.detune.value = detune;
+    const vib = ctx.createOscillator(); const vibGain = ctx.createGain();
+    vib.frequency.value = 5.4; vibGain.gain.value = freq * 0.006;
+    vib.connect(vibGain); vibGain.connect(osc.frequency);
+    osc.connect(filter);
+    osc.start(startTime); osc.stop(startTime + duration + 0.03);
+    vib.start(startTime + 0.12); vib.stop(startTime + duration + 0.03);
   });
 }
 
 function playFanfareDrumHit(ctx, startTime, volume) {
+  const output = wheelOutput(ctx);
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(120, startTime);
-  osc.frequency.exponentialRampToValueAtTime(45, startTime + 0.15);
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(165, startTime);
+  osc.frequency.exponentialRampToValueAtTime(55, startTime + 0.22);
   gain.gain.setValueAtTime(volume, startTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(startTime);
-  osc.stop(startTime + 0.18);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+  osc.connect(gain); gain.connect(output);
+  osc.start(startTime); osc.stop(startTime + 0.32);
+  const len = Math.ceil(ctx.sampleRate * 0.08);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const snap = ctx.createBufferSource(); snap.buffer = buf;
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1600;
+  const snapGain = ctx.createGain();
+  snapGain.gain.setValueAtTime(volume * 0.5, startTime);
+  snapGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.07);
+  snap.connect(hp); hp.connect(snapGain); snapGain.connect(output);
+  snap.start(startTime); snap.stop(startTime + 0.09);
 }
 
 function playChampionFanfare() {
@@ -2680,15 +2721,34 @@ function playChampionFanfare() {
     // followed by a sustained held final chord — the classic "victory call"
     // shape without copying any specific existing anthem's melody.
     const notes = [
-      { t: 0.00, f: 523.25, d: 0.18, v: 0.22 }, // C5
-      { t: 0.20, f: 523.25, d: 0.14, v: 0.20 }, // C5
-      { t: 0.38, f: 659.25, d: 0.22, v: 0.24 }, // E5
-      { t: 0.65, f: 783.99, d: 0.32, v: 0.26 }, // G5
-      { t: 1.05, f: 1046.50, d: 0.55, v: 0.28 }, // C6 held
-      { t: 1.05, f: 783.99, d: 0.55, v: 0.16 }, // G5 harmony under the held note
+      { t: 0.00, f: 523.25, d: 0.18, v: 0.34 }, // C5
+      { t: 0.20, f: 523.25, d: 0.14, v: 0.32 }, // C5
+      { t: 0.38, f: 659.25, d: 0.22, v: 0.36 }, // E5
+      { t: 0.65, f: 783.99, d: 0.32, v: 0.38 }, // G5
+      { t: 1.05, f: 1046.50, d: 0.85, v: 0.4 }, // C6 held
+      { t: 1.05, f: 783.99, d: 0.85, v: 0.26 },
+      { t: 1.05, f: 659.25, d: 0.85, v: 0.22 }, // G5 harmony under the held note
     ];
     notes.forEach((n) => playFanfareNote(ctx, t0 + n.t, n.f, n.d, n.v));
-    [0, 0.20, 0.65, 1.05].forEach((t) => playFanfareDrumHit(ctx, t0 + t, 0.3));
+    [0, 0.20, 0.38, 0.65, 1.05].forEach((t) => playFanfareDrumHit(ctx, t0 + t, 0.7));
+    // Stadium crowd roar under the fanfare.
+    const output = wheelOutput(ctx);
+    const crowdLen = Math.ceil(ctx.sampleRate * 2.6);
+    const crowdBuf = ctx.createBuffer(1, crowdLen, ctx.sampleRate);
+    const cd = crowdBuf.getChannelData(0);
+    for (let i = 0; i < crowdLen; i++) cd[i] = Math.random() * 2 - 1;
+    [[560, 840, 0.3], [1150, 900, 0.17]].forEach(([from, to, vol]) => {
+      const src = ctx.createBufferSource(); src.buffer = crowdBuf;
+      const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.5;
+      f.frequency.setValueAtTime(from, t0);
+      f.frequency.exponentialRampToValueAtTime(to, t0 + 1.1);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.75);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 2.55);
+      src.connect(f); f.connect(g); g.connect(output);
+      src.start(t0); src.stop(t0 + 2.6);
+    });
   } catch (e) {
     // audio not available (e.g. autoplay blocked before any user gesture) — celebration still shows visually
   }

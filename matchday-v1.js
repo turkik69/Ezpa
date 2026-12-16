@@ -59,24 +59,80 @@
   function gesture(){unlocked=true;if(sound&&ctx?.state==='suspended')ctx.resume().catch(()=>{});}
   document.addEventListener('pointerdown',gesture,{capture:true,passive:true});
   document.addEventListener('keydown',gesture,{capture:true});
+  let bus=null;
   function tone(kind, demo){
     if(!sound||(!demo&&(!unlocked||document.hidden||!document.hasFocus()||kind==='land')))return;
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
     try{
       ctx??=new C();
       if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      if(!bus||bus.context!==ctx){
+        const comp=ctx.createDynamicsCompressor();
+        comp.threshold.value=-14;comp.knee.value=10;comp.ratio.value=4;
+        comp.attack.value=.002;comp.release.value=.18;
+        const master=ctx.createGain();master.gain.value=1.35;
+        comp.connect(master);master.connect(ctx.destination);
+        bus={context:ctx,input:comp};
+      }
+      const out=bus.input;
       const t=ctx.currentTime+.025;
-      const note=(at,hz,sec,volume,shape='sine',end=hz)=>{
-        const o=ctx.createOscillator(),g=ctx.createGain();o.type=shape;
-        o.frequency.setValueAtTime(hz,t+at);o.frequency.exponentialRampToValueAtTime(end,t+at+sec);
-        g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(volume,t+at+.015);g.gain.exponentialRampToValueAtTime(.0001,t+at+sec);
-        o.connect(g).connect(ctx.destination);o.start(t+at);o.stop(t+at+sec+.025);
-      };
       const noiseBuffer=(sec)=>{const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*sec),ctx.sampleRate),d=b.getChannelData(0);
         for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;};
-      // Real referee pea-whistle: ~2.4kHz carrier trilled by the pea at
-      // ~34Hz, plus breath noise through a narrow bandpass and a faint
-      // harmonic, with a fast attack and natural decay.
+      const noise=(at,sec,{type='bandpass',from=800,to=from,q=1,vol=.2,attack=.02}={})=>{
+        const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+        src.buffer=noiseBuffer(sec+.05);f.type=type;f.Q.value=q;
+        f.frequency.setValueAtTime(from,t+at);
+        f.frequency.exponentialRampToValueAtTime(Math.max(40,to),t+at+sec);
+        g.gain.setValueAtTime(.0001,t+at);
+        g.gain.exponentialRampToValueAtTime(vol,t+at+attack);
+        g.gain.exponentialRampToValueAtTime(.0001,t+at+sec);
+        src.connect(f);f.connect(g);g.connect(out);
+        src.start(t+at);src.stop(t+at+sec+.05);
+      };
+      // Stadium crowd: layered filtered noise swells + scattered claps.
+      const crowd=(at,sec,vol)=>{
+        noise(at,sec,{from:520,to:760,q:.45,vol,attack:sec*.28});
+        noise(at+.08,sec*.92,{from:1150,to:900,q:.6,vol:vol*.55,attack:sec*.35});
+        noise(at,sec,{type:'lowpass',from:320,to:240,vol:vol*.5,attack:sec*.3});
+        for(let i=0;i<Math.round(sec*14);i++){
+          const when=at+.1+Math.random()*(sec-.25);
+          noise(when,.05,{type:'highpass',from:2200,vol:vol*.32*(0.5+Math.random()),attack:.004});
+        }
+      };
+      // Real drum: membrane pitch drop + stick noise.
+      const drum=(at,vol=0.55,base=150)=>{
+        const o=ctx.createOscillator(),g=ctx.createGain();
+        o.type='sine';
+        o.frequency.setValueAtTime(base,t+at);
+        o.frequency.exponentialRampToValueAtTime(base*.38,t+at+.22);
+        g.gain.setValueAtTime(vol,t+at);
+        g.gain.exponentialRampToValueAtTime(.001,t+at+.3);
+        o.connect(g);g.connect(out);o.start(t+at);o.stop(t+at+.32);
+        noise(at,.07,{from:1800,to:700,q:.8,vol:vol*.35,attack:.003});
+      };
+      // Brass: detuned saws through a swelling lowpass, slight vibrato.
+      const brass=(at,hz,sec,vol)=>{
+        const f=ctx.createBiquadFilter(),g=ctx.createGain();
+        f.type='lowpass';f.Q.value=.7;
+        f.frequency.setValueAtTime(hz*2.2,t+at);
+        f.frequency.exponentialRampToValueAtTime(hz*6,t+at+.07);
+        f.frequency.exponentialRampToValueAtTime(hz*2.6,t+at+sec);
+        g.gain.setValueAtTime(.0001,t+at);
+        g.gain.exponentialRampToValueAtTime(vol,t+at+.035);
+        g.gain.setValueAtTime(vol,t+at+sec*.62);
+        g.gain.exponentialRampToValueAtTime(.0001,t+at+sec);
+        f.connect(g);g.connect(out);
+        [-7,0,7].forEach(det=>{
+          const o=ctx.createOscillator();
+          o.type='sawtooth';o.frequency.value=hz;o.detune.value=det;
+          const vib=ctx.createOscillator(),vg=ctx.createGain();
+          vib.frequency.value=5.4;vg.gain.value=hz*.006;
+          vib.connect(vg);vg.connect(o.frequency);
+          o.connect(f);o.start(t+at);o.stop(t+at+sec+.03);
+          vib.start(t+at+.12);vib.stop(t+at+sec+.03);
+        });
+      };
+      // Referee pea-whistle: ~2.4kHz carrier trilled at ~34Hz + breath.
       const whistle=(at,sec,volume)=>{
         const start=t+at;
         const master=ctx.createGain();
@@ -84,7 +140,7 @@
         master.gain.exponentialRampToValueAtTime(volume,start+.03);
         master.gain.setValueAtTime(volume,start+sec-.09);
         master.gain.exponentialRampToValueAtTime(.0001,start+sec);
-        master.connect(ctx.destination);
+        master.connect(out);
         const trill=ctx.createOscillator(),trillGain=ctx.createGain();
         trill.type='sine';trill.frequency.value=34;
         trillGain.gain.value=volume*.55;
@@ -102,47 +158,49 @@
         });
         const breath=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),bg=ctx.createGain();
         breath.buffer=noiseBuffer(sec+.05);
-        bp.type='bandpass';bp.frequency.value=2380;bp.Q.value=7;
-        bg.gain.value=.5;
+        bp.type='bandpass';bp.frequency.value=2380;bp.Q.value=7;bg.gain.value=.55;
         breath.connect(bp);bp.connect(bg);bg.connect(master);
         breath.start(start);breath.stop(start+sec+.02);
       };
       if(kind==='draw'){
-        // Draw reveal: accelerating ratchet clicks over a rising whoosh,
-        // like names tumbling in the drum before the first pick.
-        const whoosh=ctx.createBufferSource(),wf=ctx.createBiquadFilter(),wg=ctx.createGain();
-        whoosh.buffer=noiseBuffer(1.15);
-        wf.type='bandpass';wf.Q.value=1.1;
-        wf.frequency.setValueAtTime(420,t);
-        wf.frequency.exponentialRampToValueAtTime(2400,t+.85);
-        wg.gain.setValueAtTime(.0001,t);
-        wg.gain.exponentialRampToValueAtTime(.16,t+.7);
-        wg.gain.exponentialRampToValueAtTime(.0001,t+1.1);
-        whoosh.connect(wf);wf.connect(wg);wg.connect(ctx.destination);
-        whoosh.start(t);whoosh.stop(t+1.15);
+        noise(0,1.15,{from:420,to:2600,q:1.1,vol:.3,attack:.7});
         let at=0,gap=.16;
-        for(let i=0;i<14;i++){
-          const click=ctx.createBufferSource(),cf=ctx.createBiquadFilter(),cg=ctx.createGain();
-          click.buffer=noiseBuffer(.05);
-          cf.type='highpass';cf.frequency.value=1800;
-          cg.gain.setValueAtTime(.22,t+at);
-          cg.gain.exponentialRampToValueAtTime(.001,t+at+.045);
-          click.connect(cf);cf.connect(cg);cg.connect(ctx.destination);
-          click.start(t+at);click.stop(t+at+.05);
+        for(let i=0;i<15;i++){
+          noise(at,.05,{type:'highpass',from:1700,vol:.42,attack:.003});
           at+=gap;gap=Math.max(.045,gap*.86);
         }
-        note(.95,784,.3,.09,'triangle');note(1.08,1046,.42,.1,'triangle');
+        drum(.95,.6,170);brass(.95,784,.32,.2);brass(1.08,1046,.5,.22);
+        crowd(.95,.9,.14);
       }
-      if(kind==='land'){note(0,285,.21,.15,'triangle',85);note(.045,735,.22,.07);}
-      if(kind==='kickoff'){whistle(.3,.85,.34);}
-      if(kind==='advance'){[330,440,590].forEach((hz,i)=>note(i*.12,hz,.24,.073,'triangle'));}
-      if(kind==='final'||kind==='win'){
-        const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.66),ctx.sampleRate), d=buffer.getChannelData(0);
-        for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)**2;
-        const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
-        src.buffer=buffer;f.type='bandpass';f.frequency.value=670;f.Q.value=.55;g.gain.value=.125;
-        src.connect(f).connect(g).connect(ctx.destination);src.start(t+.21);
-        (kind==='win'?[392,494,587,784]:[115,145,218]).forEach((hz,i)=>note(i*.14,hz,.36,.107,'triangle'));
+      if(kind==='land'){
+        drum(0,.85,190);
+        noise(0,.16,{from:900,to:300,q:.7,vol:.3,attack:.004});
+        brass(.06,659,.28,.2);brass(.18,880,.42,.22);
+        crowd(.05,.8,.13);
+      }
+      if(kind==='kickoff'){
+        crowd(0,1.6,.16);
+        whistle(.28,.95,.55);
+        drum(1.28,.7,160);
+      }
+      if(kind==='advance'){
+        [0,.13,.26].forEach((at,i)=>drum(at,.45+i*.12,150+i*25));
+        [440,587,880].forEach((hz,i)=>brass(i*.13,hz,.34,.2));
+        crowd(.3,1.1,.15);
+      }
+      if(kind==='final'){
+        [0,.42,.84,1.18].forEach((at,i)=>drum(at,.55+i*.13,105));
+        crowd(0,2.4,.2);
+        brass(1.5,392,.5,.2);brass(1.5,587,.5,.16);
+        whistle(2.08,.5,.42);
+      }
+      if(kind==='win'){
+        crowd(0,3.4,.3);
+        [0,.2,.4,.68,1.05].forEach(at=>drum(at,.65,165));
+        [[523,0,.2],[523,.2,.16],[659,.4,.26],[784,.68,.36],[1046,1.05,.85],[784,1.05,.85],[659,1.05,.85]]
+          .forEach(([hz,at,sec])=>brass(at,hz,sec,.24));
+        whistle(2.0,.32,.45);whistle(2.42,.32,.45);whistle(2.84,.7,.5);
+        for(let i=0;i<16;i++)noise(1.05+Math.random()*1.4,.06,{type:'highpass',from:2600,vol:.2,attack:.003});
       }
     }catch{}
   }

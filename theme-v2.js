@@ -287,6 +287,9 @@
           backupsListState,
           mode: window.__selectedGroupMode || null,
           seeding: window.__useSeeding,
+          balancedDraw: window.__balancedDraw || false,
+          h2h: window.__h2h || null,
+          fridayChoice: typeof fridayChoice !== 'undefined' ? fridayChoice : null,
         });
       } catch (_) {}
       if (signature && signature === lastSignature) {

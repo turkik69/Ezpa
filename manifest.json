@@ -5,8 +5,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0A1830",
-  "theme_color": "#0A1830",
+  "background_color": "#160A1E",
+  "theme_color": "#160A1E",
   "lang": "ar",
   "dir": "rtl",
   "icons": [

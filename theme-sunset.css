@@ -1,0 +1,151 @@
+/* EZPA Theme — "غروب العزبة" (Ezba Sunset)
+   Plum dusk + sunset orange + sand, replacing the navy/gold identity.
+   Presentation only, loaded last. Removing this file + its link in
+   index.html returns the Champions Night theme. */
+
+:root{
+  --v2-bg:#160a1e; --v2-bg2:#24102e;
+  --v2-panel:rgba(43,18,48,.78); --v2-panel-strong:#33173d;
+  --v2-stroke:rgba(255,233,214,.12);
+  --v2-text:#ffe9d6; --v2-muted:#c9a7b8;
+  --v2-gold:#ff8a5c; --v2-gold2:#ffb26b;
+  --v2-green:#3ddc97; --v2-cyan:#6ee7ff; --v2-blue:#b388ff;
+  --v2-violet:#c77dff; --v2-pink:#ff8fab; --v2-orange:#ff8a5c; --v2-red:#ff5f6d;
+
+  --ez3-bg:#160a1e; --ez3-bg2:#24102e;
+  --ez3-panel:rgba(43,18,48,.78); --ez3-stroke:rgba(255,233,214,.12);
+  --ez3-text:#ffe9d6; --ez3-muted:#c9a7b8;
+  --ez3-gold:#ff8a5c; --ez3-gold2:#ffb26b; --ez3-gold-deep:#c75b39;
+  --ez3-green:#3ddc97; --ez3-cyan:#6ee7ff; --ez3-red:#ff5f6d; --ez3-silver:#e8d8c8;
+}
+
+html{background:#160a1e!important}
+body{
+  background:
+    radial-gradient(circle at 50% -14%,rgba(255,138,92,.26),transparent 42%),
+    radial-gradient(circle at 92% 82%,rgba(199,125,255,.14),transparent 34%),
+    radial-gradient(circle at 4% 68%,rgba(255,143,171,.10),transparent 30%),
+    linear-gradient(168deg,#1d0c26 0%,#2b1230 46%,#160a1e 100%)!important;
+  color:#ffe9d6!important;
+}
+.floodlight-glow{
+  background:radial-gradient(circle,rgba(255,138,92,.24) 0%,rgba(255,143,171,.08) 36%,transparent 68%)!important;
+}
+
+body[data-ezba-view="members"]{--page-accent:#e8d8c8;--page-accent2:#ff8a5c}
+body[data-ezba-view="tournament"]{--page-accent:#ff8a5c;--page-accent2:#3ddc97}
+body[data-ezba-view="stats"]{--page-accent:#ffb26b;--page-accent2:#e8d8c8}
+body[data-ezba-view="friendly"]{--page-accent:#3ddc97;--page-accent2:#ff8a5c}
+body[data-ezba-view="profile"]{--page-accent:#6ee7ff;--page-accent2:#ff8a5c}
+body:not([data-ezba-view]){--page-accent:#ff8a5c;--page-accent2:#3ddc97}
+
+.topbar,.tab-row{
+  background:rgba(22,10,30,.72)!important;
+  border-color:rgba(255,233,214,.10)!important;
+}
+.card,.sidebar-card{
+  background:linear-gradient(155deg,rgba(58,26,66,.88),rgba(30,13,40,.82))!important;
+  border-color:rgba(255,233,214,.12)!important;
+}
+.card.theme-members{--card-accent:#e8d8c8}
+.card.theme-gold{--card-accent:#ff8a5c}
+.card.theme-groups{--card-accent:#3ddc97}
+.card.theme-knockout{--card-accent:#c77dff}
+.card.theme-stats{--card-accent:#f2d5a7}
+.card.theme-friendly{--card-accent:#ff8fab}
+
+h1{
+  background:linear-gradient(90deg,#fff3e4 0%,#ffd9b0 52%,#ff8a5c 100%)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;
+}
+.subtitle,.hint{color:#c9a7b8!important}
+.header-crest{
+  background:linear-gradient(145deg,rgba(255,178,107,.28),rgba(255,255,255,.04))!important;
+  border-color:rgba(255,178,107,.42)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.16),0 14px 35px rgba(0,0,0,.3),0 0 28px rgba(255,138,92,.18)!important;
+}
+.auth-btn{color:#ffb26b!important;border-color:rgba(255,138,92,.38)!important}
+.admin-tag{background:linear-gradient(135deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important}
+
+.tab-btn{color:#c9a7b8!important}
+.tab-btn.active{
+  background:linear-gradient(135deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important;
+  box-shadow:0 10px 22px rgba(255,138,92,.28),inset 0 1px rgba(255,255,255,.42)!important;
+}
+.cta-btn,.primary-btn,.spin-btn{
+  background:linear-gradient(135deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important;
+}
+
+/* Match card in sunset light */
+.match-row{
+  background:
+    radial-gradient(circle at 88% -30%,rgba(255,138,92,.20),transparent 48%),
+    linear-gradient(150deg,rgba(66,30,72,.78),rgba(28,12,38,.84))!important;
+  border-color:rgba(255,233,214,.12)!important;
+}
+.match-row .match-name.ez3-winner-name{color:#ffb26b!important}
+.score-select{
+  background:#22102c!important;border-color:rgba(255,178,107,.38)!important;color:#ffd9b0!important;
+}
+.vs{background:rgba(255,138,92,.16)!important;border-color:rgba(255,138,92,.34)!important}
+.vs::after{color:#ffb26b!important}
+.ez3-momentum s{background:linear-gradient(90deg,#ff8a5c,#ffb26b)!important}
+.ez3-momentum i{background:linear-gradient(90deg,#3ddc97,#8ff0bd)!important}
+
+.knockout-match-card{
+  background:
+    radial-gradient(circle at 50% -20%,rgba(255,138,92,.24),transparent 50%),
+    linear-gradient(155deg,rgba(66,30,72,.9),rgba(24,10,34,.92))!important;
+  border-color:rgba(255,138,92,.36)!important;
+}
+.knockout-round-badge{background:linear-gradient(135deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important}
+.knockout-player-side.winner-side strong{color:#ffb26b!important}
+.knockout-winner-strip{
+  background:linear-gradient(90deg,rgba(255,138,92,.20),rgba(61,220,151,.15))!important;
+  border-color:rgba(255,138,92,.38)!important;
+}
+
+/* Standings zones: sunset = direct, green = playoff */
+table.score-table{background:rgba(18,7,26,.34)!important}
+table.score-table tbody tr.qualify-row td{
+  background:linear-gradient(90deg,rgba(255,138,92,.20),rgba(61,220,151,.11))!important;
+}
+table.score-table tbody tr.rank-first td{
+  background:linear-gradient(90deg,rgba(255,138,92,.30),rgba(255,178,107,.10))!important;
+}
+.pts-pill{
+  background:rgba(255,138,92,.14)!important;border-color:rgba(255,138,92,.28)!important;color:#ffb26b!important;
+}
+.ez3-zone-legend .z-gold i{background:#ff8a5c!important}
+.ez3-zone-legend .z-green i{background:#3ddc97!important}
+.rank-first .table-rank{background:linear-gradient(145deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important}
+
+/* Player cards: legend tier becomes sunset dusk */
+.ezpc-card.tier-legend{
+  --ezpc-a:#2b1230;--ezpc-b:#4a1e4d;--ezpc-ink:#ffd9b0;--ezpc-soft:rgba(255,217,176,.8);
+  border-color:rgba(255,138,92,.7);
+  background:
+    radial-gradient(circle at 85% -8%,rgba(255,138,92,.5),transparent 46%),
+    radial-gradient(circle at 0% 108%,rgba(199,125,255,.3),transparent 48%),
+    linear-gradient(160deg,#3d1845,#1d0c26 62%,#2b1230);
+  box-shadow:0 20px 42px rgba(0,0,0,.42),0 0 28px rgba(255,138,92,.24),inset 0 1px rgba(255,255,255,.16);
+}
+
+/* What's-new sheet */
+.ez3-whatsnew{
+  background:radial-gradient(circle at 85% -10%,rgba(255,138,92,.34),transparent 46%),
+    linear-gradient(155deg,#3d1845,#1d0c26)!important;
+  border-color:rgba(255,138,92,.45)!important;color:#ffe9d6!important;
+}
+.ez3-whatsnew h2{color:#ffb26b!important}
+.ez3-whatsnew p{color:#c9a7b8!important}
+.ez3-whatsnew li i{background:rgba(255,138,92,.16)!important;border-color:rgba(255,138,92,.38)!important}
+.ez3-whatsnew button{background:linear-gradient(135deg,#ffb26b,#ff8a5c)!important;color:#2b1206!important}
+
+.text-input,select,input{
+  background:rgba(22,10,30,.55)!important;border-color:rgba(255,233,214,.16)!important;color:#ffe9d6!important;
+}
+.text-input:focus,select:focus,input:focus{
+  border-color:rgba(255,138,92,.65)!important;
+  box-shadow:0 0 0 3px rgba(255,138,92,.16)!important;
+}

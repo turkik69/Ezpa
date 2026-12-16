@@ -121,7 +121,7 @@
     const style = document.createElement('style');
     style.id = 'ezbaIOSStabilityStyle';
     style.textContent = `
-      html.ezba-ios-stable{height:100%;overflow:hidden!important;background:#07111f!important}
+      html.ezba-ios-stable{height:100%;overflow:hidden!important;background:#1a0b1f!important}
       html.ezba-ios-stable body{
         height:100dvh!important;min-height:100dvh!important;max-height:none!important;
         overflow-y:auto!important;overflow-x:hidden!important;position:relative!important;
@@ -139,13 +139,13 @@
       html.ezba-ios-stable .modal-overlay{
         backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
       }
-      html.ezba-ios-stable .topbar{background:#0b1830!important;transform:none!important}
+      html.ezba-ios-stable .topbar{background:#291230!important;transform:none!important}
       html.ezba-ios-stable .tab-row{
-        position:relative!important;top:auto!important;background:#0b1830!important;transform:none!important;
+        position:relative!important;top:auto!important;background:#291230!important;transform:none!important;
       }
       html.ezba-ios-stable .card,
       html.ezba-ios-stable .sidebar-card{
-        background:linear-gradient(155deg,#162a48,#0a172b)!important;
+        background:linear-gradient(155deg,#3e1f48,#25102b)!important;
         transform:none!important;will-change:auto!important;
       }
       html.ezba-ios-stable body::before{

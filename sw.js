@@ -20,7 +20,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       const response = await fetch(new Request(event.request, { cache: "no-store" }));
       const source = await response.text();
-      const loader = `\n;(() => {\n  if (document.getElementById('ezba-group-tiebreak-loader')) return;\n  const s = document.createElement('script');\n  s.id = 'ezba-group-tiebreak-loader';\n  s.src = 'group-tiebreak-v19.js?v=19';\n  s.defer = false;\n  document.head.appendChild(s);\n})();\n`;
+      const loader = `\n;(() => {\n  if (document.getElementById('ezba-group-tiebreak-loader')) return;\n  const s = document.createElement('script');\n  s.id = 'ezba-group-tiebreak-loader';\n  s.src = 'group-tiebreak-v19.js?v=sunset-20261216';\n  s.defer = false;\n  document.head.appendChild(s);\n})();\n`;
       return new Response(source + loader, {
         status: response.status,
         statusText: response.statusText,

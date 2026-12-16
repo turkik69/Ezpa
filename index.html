@@ -5595,6 +5595,18 @@ function headToHeadData(idA,idB,nameA,nameB){
       ratingMatches:completedRatingMatches(appState.current)});
   }
   sources.forEach(t=>{
+    // Older archives (before match details were stored) still record the
+    // champion and runner-up, so their final is a certain meeting: the
+    // champion won it, only the score is unknown.
+    if(!(t.ratingMatches&&t.ratingMatches.length)&&t.champion&&t.runnerUp&&nameA&&nameB){
+      const champIsA=t.champion===nameA&&t.runnerUp===nameB;
+      const champIsB=t.champion===nameB&&t.runnerUp===nameA;
+      if(champIsA||champIsB){
+        meetings.push({tournament:t.name||"بطولة عزبة",finishedAt:t.finishedAt||"",
+          goalsA:null,goalsB:null,pens:null,knockout:true,legacyFinal:true,
+          winnerSide:champIsA?"A":"B"});
+      }
+    }
     (t.ratingMatches||[]).forEach(m=>{
       if(String(idA)===String(idB))return;
       const aFirst=isPlayer(m.a,idA,nameA)&&isPlayer(m.b,idB,nameB);
@@ -5612,21 +5624,22 @@ function headToHeadData(idA,idB,nameA,nameB){
     });
   });
   meetings.sort((x,y)=>String(y.finishedAt).localeCompare(String(x.finishedAt)));
-  const winsA=meetings.filter(m=>m.goalsA>m.goalsB||(m.goalsA===m.goalsB&&m.pens&&m.pens.a>m.pens.b)).length;
-  const winsB=meetings.filter(m=>m.goalsB>m.goalsA||(m.goalsA===m.goalsB&&m.pens&&m.pens.b>m.pens.a)).length;
+  const winsA=meetings.filter(m=>m.winnerSide==="A"||m.goalsA>m.goalsB||(m.goalsA===m.goalsB&&m.pens&&m.pens.a>m.pens.b)).length;
+  const winsB=meetings.filter(m=>m.winnerSide==="B"||m.goalsB>m.goalsA||(m.goalsA===m.goalsB&&m.pens&&m.pens.b>m.pens.a)).length;
   const draws=meetings.length-winsA-winsB;
-  const goalsA=meetings.reduce((n,m)=>n+m.goalsA,0);
-  const goalsB=meetings.reduce((n,m)=>n+m.goalsB,0);
+  const goalsA=meetings.reduce((n,m)=>n+(m.goalsA||0),0);
+  const goalsB=meetings.reduce((n,m)=>n+(m.goalsB||0),0);
   let streak={side:null,count:0};
   for(const m of meetings){
-    const side=m.goalsA>m.goalsB||(m.pens&&m.pens.a>m.pens.b)?"A"
-      :m.goalsB>m.goalsA||(m.pens&&m.pens.b>m.pens.a)?"B":null;
+    const side=m.winnerSide||(m.goalsA>m.goalsB||(m.pens&&m.pens.a>m.pens.b)?"A"
+      :m.goalsB>m.goalsA||(m.pens&&m.pens.b>m.pens.a)?"B":null);
     if(!side)break;
     if(!streak.side)streak={side,count:1};
     else if(streak.side===side)streak.count++;
     else break;
   }
   const biggest=meetings.reduce((best,m)=>{
+    if(m.goalsA===null)return best;
     const diff=Math.abs(m.goalsA-m.goalsB);
     return !best||diff>best.diff?{...m,diff}:best;
   },null);
@@ -5634,7 +5647,10 @@ function headToHeadData(idA,idB,nameA,nameB){
   return {meetings,winsA,winsB,draws,goalsA,goalsB,streak,biggest,
           knockouts:meetings.filter(m=>m.knockout).length,
           firstAt:dated.length?dated[dated.length-1].finishedAt:null,
-          lastAt:dated.length?dated[0].finishedAt:null};
+          lastAt:dated.length?dated[0].finishedAt:null,
+          legacyFinals:meetings.filter(m=>m.legacyFinal).length,
+          officialTournaments:(appState.archive||[]).filter(t=>t.isOfficial!==false).length,
+          detailedTournaments:(appState.archive||[]).filter(t=>t.isOfficial!==false&&t.ratingMatches&&t.ratingMatches.length).length};
 }
 
 function headToHeadHtml(){
@@ -5656,7 +5672,7 @@ function headToHeadHtml(){
       .format(new Date(m.finishedAt)):"";
     return `<div class="h2h-meeting">
       <span class="h2h-meeting-meta">${escapeHtml(m.tournament)}${date?" · "+date:""}${m.knockout?" · إقصائية":""}</span>
-      <strong dir="ltr">${m.goalsA} - ${m.goalsB}</strong>
+      ${m.legacyFinal?`<strong>نهائي 🏆</strong>`:`<strong dir="ltr">${m.goalsA} - ${m.goalsB}</strong>`}
       ${m.pens?`<small>ترجيح <span dir="ltr">${m.pens.a} - ${m.pens.b}</span></small>`:""}
     </div>`;
   };
@@ -5691,6 +5707,7 @@ function headToHeadHtml(){
         <h3 class="h2h-last-title">آخر المواجهات</h3>
         <div class="h2h-meetings">${lastFive}</div>
         ${olderMeetings?`<details class="h2h-older"><summary>كل المواجهات الأقدم (${d.meetings.length-5})</summary><div class="h2h-meetings">${olderMeetings}</div></details>`:""}
+        <p class="friday-note">تشمل نهائيات كل البطولات الرسمية (${d.officialTournaments} بطولة) وتفاصيل مباريات آخر ${d.detailedTournaments} بطولات، وهي الفترة التي بدأ فيها حفظ نتائج كل مباراة.</p>
         <button class="cta-btn" type="button" onclick="shareHeadToHead()">📸 مشاركة كبوستر</button>
         <p id="h2h-share-note" class="friday-note" role="status"></p>`}
   </section>`;
@@ -5768,7 +5785,8 @@ window.shareHeadToHead=async function(){
   d.meetings.slice(0,4).forEach((m,i)=>{
     const y=1426+i*66;
     text(m.tournament,880,y,32,MUT,"right");
-    text(m.goalsA+" - "+m.goalsB,300,y,40,SUNSET,"center","ltr");
+    if(m.legacyFinal)text("نهائي 🏆",300,y,36,SUNSET);
+    else text(m.goalsA+" - "+m.goalsB,300,y,40,SUNSET,"center","ltr");
   });
   if(!d.meetings.length)text("ما تقابلا بعد — أول مواجهة تكتب التاريخ",540,1440,38,MUT);
 

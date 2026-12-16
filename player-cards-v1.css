@@ -105,3 +105,10 @@
   .ezpc-card,.ezpc-card::after{transition:none!important}
   .ezpc-modal{animation:none!important}
 }
+
+.ezpc-export{
+  width:100%;min-height:50px;margin-top:14px;border:0;border-radius:14px;
+  font-weight:900;font-size:16px;cursor:pointer;
+  background:linear-gradient(135deg,#ffb26b,#ff8a5c);color:#2b1206;
+}
+.ezpc-export:active{transform:scale(.98)}

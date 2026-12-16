@@ -1126,7 +1126,7 @@ async function unsubscribeCurrentUserFromPush() {
 
 // Fire-and-forget: tells the Edge Function to push a notification.
 // memberIds omitted/empty means "everyone with a subscription".
-async function sendPushNotification(title, body, memberIds) {
+async function sendPushNotification(title, body, memberIds, opts = {}) {
   try {
     const res = await fetch(PUSH_FUNCTION_URL, {
       method: "POST",
@@ -1134,7 +1134,8 @@ async function sendPushNotification(title, body, memberIds) {
         apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ title, body, memberIds: memberIds || null, url: "./index.html" }),
+      body: JSON.stringify({ title, body, memberIds: memberIds || null,
+        url: opts.url || "./index.html", image: opts.image || null, tag: opts.tag || null }),
     });
     if (!res.ok) throw new Error("push HTTP " + res.status);
     const delivery = await res.json();
@@ -1147,6 +1148,15 @@ async function sendPushNotification(title, body, memberIds) {
     // actual action (confirming attendance, saving a result, etc.)
     console.error("push notification send failed", e);
   }
+}
+
+// Personal push to one player (their next match, qualification, title).
+function notifyPersonal(player, title, body, url) {
+  if (!player?.id) return;
+  sendPushNotification(title, body, [player.id], { url: url || "./index.html#tournament" });
+}
+function appImageUrl(file) {
+  try { return new URL(file, location.href).href; } catch (e) { return null; }
 }
 
 // Unlike sendPushNotification above (fire-and-forget, swallows errors since
@@ -2191,9 +2201,9 @@ async function doToggleConfirm(id) {
         // the generic confirmation text, exactly as requested — everyone
         // else keeps the normal message.
         const body = pickAttendanceJoke(m.name) || `${m.name} أكّد حضوره ليوم اللعب`;
-        sendPushNotification("تأكيد حضور جديد ⚽", body);
+        sendPushNotification("تأكيد حضور جديد ⚽", body, null, { url: "./index.html#members" });
       } else {
-        sendPushNotification("⚽ تجمّع ودي", `تم تأكيد ${m.name} للمشاركة في البطولة الودية`);
+        sendPushNotification("⚽ تجمّع ودي", `تم تأكيد ${m.name} للمشاركة في البطولة الودية`, null, { url: "./index.html#members" });
       }
     }
   } catch (e) {
@@ -2329,14 +2339,14 @@ function startNewTournament() {
     const byeNote = round1ByeNames.length > 0
       ? ` (${round1ByeNames.join("، ")} ياخذون باي مباشر بالجولة الأولى)`
       : "";
-    sendPushNotification(`بدأت ${name} 🏆${officialTag}`, `🥊 كأس خروج المغلوب انطلق! الجدول الكامل جاهز، ادخل التطبيق${byeNote}`);
+    sendPushNotification(`بدأت ${name} 🏆${officialTag}`, `🥊 كأس خروج المغلوب انطلق! الجدول الكامل جاهز، ادخل التطبيق${byeNote}`, null, { url: "./index.html#tournament", image: appImageUrl("icon-512.svg") });
   } else {
     // Two groups drawing in parallel get the "two channels" broadcast flavor;
     // a single round-robin group is one unified pool, so it gets one channel.
     const channelLine = groupMode === "two"
       ? "📺 شاهدوا القرعة حصرياً على قنوات العزبة MAX 1 وMAX 2!"
       : "📺 شاهدوا حصرياً على قناة العزبة MAX!";
-    sendPushNotification(`بدأت ${name} 🏆${officialTag}`, `${channelLine}${predictionsHint}`);
+    sendPushNotification(`بدأت ${name} 🏆${officialTag}`, `${channelLine}${predictionsHint}`, null, { url: "./index.html#tournament", image: appImageUrl("icon-512.svg") });
   }
 }
 
@@ -2410,7 +2420,18 @@ async function finishTournament(champion, runnerUp, semifinalistsOut, finalStand
     const pushTitle = champion.name === "تركي"
       ? `👑 الملك بطل ${cur.name}${officialTag}`
       : `👑 بطل ${cur.name}${officialTag}`;
-    sendPushNotification(pushTitle, bodyText);
+    const finalMatch = cur.final || cur.cupBracket?.matches?.find(m=>m.round===cur.cupBracket.totalRounds);
+    const finalScore = finalMatch && Number.isInteger(finalMatch.scoreA) && Number.isInteger(finalMatch.scoreB)
+      ? ` نتيجة النهائي ${finalMatch.scoreA}-${finalMatch.scoreB}${Number.isInteger(finalMatch.penA) ? " (ترجيح " + finalMatch.penA + "-" + finalMatch.penB + ")" : ""}.`
+      : "";
+    sendPushNotification(pushTitle, bodyText + finalScore, null, {
+      url: fridayKey ? `./index.html#friday-awards=${fridayKey}` : "./index.html#stats",
+      image: appImageUrl("icon-512.svg"), tag: "ezba-champion",
+    });
+    notifyPersonal(champion, "👑 مبروك يا بطل!", `توّجت بطلاً لـ${cur.name}${finalScore} افتح ملخص الليلة وشاركه مع الشباب 📸`,
+      fridayKey ? `./index.html#friday-awards=${fridayKey}` : "./index.html#stats");
+    if (runnerUp) notifyPersonal(runnerUp, "🥈 وصيف الليلة", `وصلت نهائي ${cur.name} وخسرته أمام ${champion.name}. الجمعة الجاية الثأر ⚔️`,
+      fridayKey ? `./index.html#friday-awards=${fridayKey}` : "./index.html#stats");
     let matchdayScore = "";
     try {
       if (window.EzpaMatchday) {
@@ -2435,7 +2456,7 @@ async function doEndPlayDay() {
     await unconfirmAllMembers();
     await deleteConfirmedGuests();
     syncBadge.textContent = "تم إنهاء يوم اللعب وتصفير كل التأكيدات ✓";
-    sendPushNotification("📋 انتهى يوم اللعب", "شكراً للجميع على المشاركة، نشوفكم يوم اللعب الجاي!");
+    sendPushNotification("📋 انتهى يوم اللعب", "شكراً للجميع على المشاركة، نشوفكم يوم اللعب الجاي!", null, { url: "./index.html#members" });
   } catch (e) {
     console.error(e);
     syncBadge.textContent = "تعذر تصفير كل التأكيدات، حاول مرة ثانية";
@@ -2957,7 +2978,9 @@ function finishGroupsKnockout() {
     promotedGroupA: [a1?.name, a2?.name].filter(Boolean),
     promotedGroupB: [b1?.name, b2?.name].filter(Boolean),
   });
-  sendPushNotification(`🥊 بدأت الأدوار الإقصائية!${cur.isOfficial ? "" : " (ودية)"}`, `📺 MAX 1: ${a1?.name} ضد ${b2?.name}\n📺 MAX 2: ${b1?.name} ضد ${a2?.name}`);
+  sendPushNotification(`🥊 بدأت الأدوار الإقصائية!${cur.isOfficial ? "" : " (ودية)"}`, `📺 MAX 1: ${a1?.name} ضد ${b2?.name}\n📺 MAX 2: ${b1?.name} ضد ${a2?.name}`, null, { url: "./index.html#tournament", tag: "ezba-knockout" });
+  [[a1,b2],[b2,a1],[b1,a2],[a2,b1]].forEach(([p,opp]) =>
+    notifyPersonal(p, "🎯 تأهلت لنصف النهائي!", `مباراتك القادمة ضد ${opp?.name}. جهّز نفسك يا وحش 🔥`));
   notifyIfBrothersClash(a1?.name, b2?.name, "نصف النهائي");
   notifyIfBrothersClash(b1?.name, a2?.name, "نصف النهائي");
   notifyIfYahyaFahadClash(a1?.name, b2?.name, "نصف النهائي");
@@ -2986,7 +3009,9 @@ function doGoToKnockoutFromSingle() {
     promotedNames,
     promotedTop4: promotedNames.slice(),
   });
-  sendPushNotification(`🥊 بدأت الأدوار الإقصائية!${cur.isOfficial ? "" : " (ودية)"}`, `📺 MAX 1: ${p1?.name} ضد ${p4?.name}\n📺 MAX 2: ${p2?.name} ضد ${p3?.name}`);
+  sendPushNotification(`🥊 بدأت الأدوار الإقصائية!${cur.isOfficial ? "" : " (ودية)"}`, `📺 MAX 1: ${p1?.name} ضد ${p4?.name}\n📺 MAX 2: ${p2?.name} ضد ${p3?.name}`, null, { url: "./index.html#tournament", tag: "ezba-knockout" });
+  [[p1,p4],[p4,p1],[p2,p3],[p3,p2]].forEach(([p,opp]) =>
+    notifyPersonal(p, "🎯 تأهلت لنصف النهائي!", `مباراتك القادمة ضد ${opp?.name}. جهّز نفسك يا وحش 🔥`));
   notifyIfBrothersClash(p1?.name, p4?.name, "نصف النهائي");
   notifyIfBrothersClash(p2?.name, p3?.name, "نصف النهائي");
   notifyIfYahyaFahadClash(p1?.name, p4?.name, "نصف النهائي");
@@ -3015,7 +3040,9 @@ function doGoToFinalDirectlyFromSingle() {
     promotedNames,
     promotedTop4: promotedNames.slice(),
   });
-  sendPushNotification(`🏆 النهائي!${cur.isOfficial ? "" : " (ودية)"}`, `📺 شاهد النهائي حصرياً على قنوات العزبة MAX1: ${p1?.name} ضد ${p2?.name}!`);
+  sendPushNotification(`🏆 النهائي!${cur.isOfficial ? "" : " (ودية)"}`, `📺 شاهد النهائي حصرياً على قنوات العزبة MAX1: ${p1?.name} ضد ${p2?.name}!`, null, { url: "./index.html#tournament", image: appImageUrl("icon-512.svg"), tag: "ezba-final" });
+  notifyPersonal(p1, "🏆 أنت في النهائي!", `خصمك ${p2?.name}. خطوة واحدة عن الكأس 👑`);
+  notifyPersonal(p2, "🏆 أنت في النهائي!", `خصمك ${p1?.name}. خطوة واحدة عن الكأس 👑`);
   notifyIfBrothersClash(p1?.name, p2?.name, "النهائي");
   notifyIfYahyaFahadClash(p1?.name, p2?.name, "النهائي");
   notifyIfIbrahimReachedFinal(p1?.name, p2?.name);
@@ -3372,7 +3399,9 @@ function doGoToFinal() {
   const w2 = resolveKnockoutWinner(semis.m2);
   if (!w1 || !w2) return;
   updateCurrent({ final: { a: w1, b: w2, scoreA: null, scoreB: null, penA: null, penB: null } });
-  sendPushNotification(`🏆 النهائي!${cur.isOfficial ? "" : " (ودية)"}`, `📺 شاهد النهائي حصرياً على قنوات العزبة MAX1: ${w1.name} ضد ${w2.name}!`);
+  sendPushNotification(`🏆 النهائي!${cur.isOfficial ? "" : " (ودية)"}`, `📺 شاهد النهائي حصرياً على قنوات العزبة MAX1: ${w1.name} ضد ${w2.name}!`, null, { url: "./index.html#tournament", image: appImageUrl("icon-512.svg"), tag: "ezba-final" });
+  notifyPersonal(w1, "🏆 أنت في النهائي!", `خصمك ${w2.name}. خطوة واحدة عن الكأس 👑`);
+  notifyPersonal(w2, "🏆 أنت في النهائي!", `خصمك ${w1.name}. خطوة واحدة عن الكأس 👑`);
   notifyIfBrothersClash(w1.name, w2.name, "النهائي");
   notifyIfYahyaFahadClash(w1.name, w2.name, "النهائي");
   notifyIfIbrahimReachedFinal(w1.name, w2.name);
@@ -5362,10 +5391,15 @@ function openFridayAwards(key){
 
 function findFridayHash(){
   const m=location.hash.match(/^#friday-awards(?:=(\d{4}-\d{2}-\d{2}))?$/);
-  if(!m)return false;
-  if(m[1])fridayChoice=m[1];
-  view="stats";
-  return true;
+  if(m){
+    if(m[1])fridayChoice=m[1];
+    view="stats";
+    return true;
+  }
+  const views={members:"members",tournament:"tournament",stats:"stats",ratings:"ratings",friendly:"friendly"};
+  const target=views[location.hash.replace("#","")];
+  if(target){view=target;return true;}
+  return false;
 }
 
 function fridayAwardsHtml(){

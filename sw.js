@@ -56,10 +56,13 @@ self.addEventListener("push", (event) => {
     lang: "ar",
     data: { url: data.url || "./index.html" },
     vibrate: [100, 50, 100],
-    // Same title+body replaces the previous copy instead of stacking twice.
-    tag: notificationTag(data),
-    renotify: false,
+    // Grouped events (final, champion) replace their earlier copy;
+    // otherwise identical title+body deduplicates.
+    tag: data.tag || notificationTag(data),
+    renotify: !!data.tag,
+    actions: [{ action: "open", title: "افتح التطبيق" }],
   };
+  if (data.image) options.image = data.image;
 
   event.waitUntil(self.registration.showNotification(data.title, options));
 });
@@ -75,6 +78,10 @@ self.addEventListener("notificationclick", (event) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ("focus" in client) {
+          // Navigate the open app to the deep link, not just focus it.
+          if ("navigate" in client && client.url !== appUrl) {
+            return client.navigate(appUrl).then((c) => (c || client).focus());
+          }
           client.focus();
           return;
         }

@@ -1,0 +1,187 @@
+/* EZPA Identity v3 — "ليلة الأبطال" (Champions Night)
+   Presentation-only layer loaded after theme-v2.css / matchday-v1.css.
+   Disciplined palette: stadium navy + trophy gold + pitch green.
+   Red means live/danger only. Cyan means information only.
+   Removing this file + identity-v3.js fully reverts the package. */
+
+:root{
+  --ez3-bg:#07111f;
+  --ez3-bg2:#0b1830;
+  --ez3-panel:rgba(15,29,52,.78);
+  --ez3-stroke:rgba(255,255,255,.10);
+  --ez3-text:#f7f8fb;
+  --ez3-muted:#9fafc6;
+  --ez3-gold:#ffc857;
+  --ez3-gold2:#ffdf8c;
+  --ez3-gold-deep:#b97a12;
+  --ez3-green:#32d583;
+  --ez3-cyan:#35c2ff;
+  --ez3-red:#ff5f6d;
+  --ez3-silver:#d7e0ed;
+  --ez3-radius:20px;
+  --ez3-display:'Cairo','Tajawal',sans-serif;
+}
+
+/* --- One accent language per page, no rainbow --- */
+body[data-ezba-view="members"]{--page-accent:var(--ez3-silver);--page-accent2:var(--ez3-gold)}
+body[data-ezba-view="tournament"]{--page-accent:var(--ez3-gold);--page-accent2:var(--ez3-green)}
+body[data-ezba-view="stats"]{--page-accent:var(--ez3-gold2);--page-accent2:var(--ez3-silver)}
+body[data-ezba-view="friendly"]{--page-accent:var(--ez3-green);--page-accent2:var(--ez3-gold)}
+body[data-ezba-view="profile"]{--page-accent:var(--ez3-cyan);--page-accent2:var(--ez3-gold)}
+body:not([data-ezba-view]){--page-accent:var(--ez3-gold);--page-accent2:var(--ez3-green)}
+
+body{
+  background:
+    radial-gradient(circle at 50% -12%,rgba(255,200,87,.14),transparent 36%),
+    radial-gradient(circle at 92% 78%,rgba(50,213,131,.08),transparent 28%),
+    linear-gradient(165deg,#07111f 0%,#0a1730 48%,#07101e 100%)!important;
+}
+.floodlight-glow{
+  background:radial-gradient(circle,rgba(255,200,87,.16) 0%,rgba(255,200,87,.05) 34%,transparent 68%)!important;
+}
+
+/* --- Display type + tabular numbers --- */
+h1,h2,h3,.group-title,.round-label,.knockout-round-badge,.tab-btn{
+  font-family:var(--ez3-display)!important;
+}
+h1{font-weight:900!important}
+.score-select,.match-sequence,.table-rank,.pts-pill,.score-table td,.score-table th,
+.match-score-zone,.knockout-score-core,.summary-tile,.draw-player-number{
+  font-variant-numeric:tabular-nums lining-nums!important;
+  font-feature-settings:"tnum" 1,"lnum" 1;
+}
+.score-select{
+  font-family:var(--ez3-display)!important;font-weight:900!important;font-size:17px!important;
+  width:42px!important;min-width:42px!important;height:42px!important;border-radius:12px!important;
+}
+
+/* --- Broadcast match card --- */
+.match-row{
+  border-radius:16px!important;
+  background:
+    radial-gradient(circle at 88% -30%,rgba(255,200,87,.13),transparent 46%),
+    linear-gradient(150deg,rgba(22,42,72,.72),rgba(9,20,38,.78))!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.05),0 10px 22px rgba(0,0,0,.18)!important;
+  padding-bottom:14px!important;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease!important;
+}
+.match-row:hover{transform:translateY(-1px)}
+.match-row.ez3-played{border-color:rgba(50,213,131,.22)!important}
+.match-row.ez3-live{border-color:rgba(255,95,109,.45)!important;box-shadow:0 0 0 1px rgba(255,95,109,.18),0 12px 26px rgba(0,0,0,.22)!important}
+.match-row .match-name{font-weight:800}
+.match-row .club-logo{width:30px!important;height:30px!important;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.match-row .match-name.ez3-winner-name{color:var(--ez3-gold2)!important}
+.match-row .match-name.ez3-loser-name{opacity:.62}
+.vs{
+  background:rgba(255,200,87,.12)!important;border:1px solid rgba(255,200,87,.25)!important;
+}
+.vs::after{color:var(--ez3-gold2)!important}
+
+/* Momentum bar injected by identity-v3.js */
+.ez3-momentum{
+  position:absolute;right:12px;left:12px;bottom:5px;height:4px;border-radius:99px;
+  background:rgba(255,255,255,.10);overflow:hidden;display:flex;pointer-events:none;
+}
+.ez3-momentum i{display:block;height:100%;background:linear-gradient(90deg,var(--ez3-green),#7bf0b2);transition:width .5s ease}
+.ez3-momentum s{display:block;height:100%;background:linear-gradient(90deg,var(--ez3-gold),var(--ez3-gold2));text-decoration:none;transition:width .5s ease}
+.ez3-state{
+  position:absolute;top:6px;inset-inline-end:10px;z-index:2;
+  font-size:9px;font-weight:900;letter-spacing:.2px;padding:2px 8px;border-radius:999px;
+  background:rgba(255,255,255,.07);color:var(--ez3-muted);border:1px solid rgba(255,255,255,.10);
+  pointer-events:none;
+}
+.ez3-live .ez3-state{background:rgba(255,95,109,.16);color:#ffb3ba;border-color:rgba(255,95,109,.4)}
+.ez3-live .ez3-state::before{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--ez3-red);margin-inline-end:5px;animation:ez3Pulse 1.2s ease-in-out infinite;
+}
+.ez3-played .ez3-state{background:rgba(50,213,131,.13);color:#8ff0bd;border-color:rgba(50,213,131,.32)}
+@keyframes ez3Pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+
+/* Knockout cards: final-stage gold treatment */
+.knockout-match-card{
+  border-radius:var(--ez3-radius)!important;
+  background:
+    radial-gradient(circle at 50% -20%,rgba(255,200,87,.18),transparent 48%),
+    linear-gradient(155deg,rgba(22,42,72,.88),rgba(8,18,34,.9))!important;
+  border:1px solid rgba(255,200,87,.28)!important;
+}
+.knockout-round-badge{
+  background:linear-gradient(135deg,var(--ez3-gold2),var(--ez3-gold))!important;
+  color:#241703!important;font-weight:900!important;
+}
+.knockout-player-side.winner-side strong{color:var(--ez3-gold2)!important}
+.knockout-winner-strip{
+  background:linear-gradient(90deg,rgba(255,200,87,.16),rgba(50,213,131,.14))!important;
+  border:1px solid rgba(255,200,87,.3)!important;font-weight:900!important;
+}
+
+/* --- Standings: qualification zones readable at a glance --- */
+table.score-table tbody tr{position:relative}
+table.score-table tbody tr.qualify-row td{
+  background:linear-gradient(90deg,rgba(255,200,87,.16),rgba(50,213,131,.10))!important;
+}
+table.score-table tbody tr.rank-first td{
+  background:linear-gradient(90deg,rgba(255,200,87,.24),rgba(255,200,87,.08))!important;
+  font-weight:900;
+}
+table.score-table tbody tr:not(.qualify-row):not(.rank-first) td{opacity:.88}
+.pts-pill{
+  font-family:var(--ez3-display)!important;font-weight:900!important;font-size:11px!important;
+  min-width:30px!important;height:24px!important;border-radius:8px!important;
+}
+.ez3-zone-legend{
+  display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:10px;color:var(--ez3-muted);font-weight:700;
+}
+.ez3-zone-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.ez3-zone-legend .z-gold i{background:var(--ez3-gold)}
+.ez3-zone-legend .z-green i{background:var(--ez3-green)}
+
+/* --- Tabs & primary actions: gold is the championship color --- */
+.tab-btn svg{stroke-width:1.8!important}
+.tab-btn.active{
+  background:linear-gradient(135deg,var(--ez3-gold2),var(--ez3-gold))!important;
+  color:#241703!important;
+  box-shadow:0 10px 22px rgba(255,200,87,.22),inset 0 1px rgba(255,255,255,.4)!important;
+}
+.cta-btn,.primary-btn{
+  background:linear-gradient(135deg,var(--ez3-gold2),var(--ez3-gold))!important;
+  color:#241703!important;font-family:var(--ez3-display)!important;font-weight:900!important;
+}
+
+/* --- "شنو الجديد؟" sheet --- */
+.ez3-whatsnew-backdrop{
+  position:fixed;inset:0;z-index:9998;background:rgba(3,8,16,.72);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:grid;place-items:end center;padding:16px;
+}
+.ez3-whatsnew{
+  width:min(520px,100%);border-radius:24px;padding:22px;color:var(--ez3-text);
+  background:radial-gradient(circle at 85% -10%,rgba(255,200,87,.25),transparent 45%),linear-gradient(155deg,#102544,#07111f);
+  border:1px solid rgba(255,200,87,.35);box-shadow:0 30px 70px rgba(0,0,0,.45);
+  animation:ez3Rise .35s ease both;font-family:'Tajawal',sans-serif;
+}
+.ez3-whatsnew h2{margin:0 0 4px;font-size:22px;color:var(--ez3-gold2)}
+.ez3-whatsnew p{margin:0 0 14px;color:var(--ez3-muted);font-size:13px}
+.ez3-whatsnew ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px;font-size:14px;font-weight:700}
+.ez3-whatsnew li{display:flex;gap:10px;align-items:center}
+.ez3-whatsnew li i{
+  width:30px;height:30px;flex:0 0 30px;border-radius:10px;display:grid;place-items:center;font-style:normal;
+  background:rgba(255,200,87,.14);border:1px solid rgba(255,200,87,.3);
+}
+.ez3-whatsnew button{
+  width:100%;min-height:48px;border:0;border-radius:14px;cursor:pointer;
+  background:linear-gradient(135deg,var(--ez3-gold2),var(--ez3-gold));color:#241703;
+  font-family:var(--ez3-display);font-weight:900;font-size:16px;
+}
+@keyframes ez3Rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+@media (max-width:600px){
+  .score-select{width:38px!important;min-width:38px!important;height:38px!important;font-size:15px!important}
+  .match-row .club-logo{width:24px!important;height:24px!important}
+}
+@media (prefers-reduced-motion:reduce){
+  .ez3-live .ez3-state::before,.ez3-whatsnew{animation:none!important}
+  .ez3-momentum i,.ez3-momentum s,.match-row{transition:none!important}
+}

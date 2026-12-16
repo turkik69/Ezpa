@@ -44,7 +44,7 @@
       deltaText: deltaEl?.textContent.trim() || "",
       deltaClass: deltaEl?.classList.contains("up") ? "up"
         : deltaEl?.classList.contains("down") ? "down" : "",
-      imgSrc: window.EzpaPlayerStage?.entryFor(name)?.photo || img?.getAttribute("src") || "",
+      imgSrc: img?.getAttribute("src") || "",
       imgAlt: img?.getAttribute("alt") || "",
     };
   }
@@ -76,7 +76,6 @@
   }
 
   function openModal(p) {
-    if (window.EzpaPlayerStage?.show(p)) return;
     const backdrop = document.createElement("div");
     backdrop.className = "ezpc-backdrop";
     backdrop.innerHTML =

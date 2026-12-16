@@ -5584,12 +5584,12 @@ window.shareNightSummary=shareNightSummary;
 // ===== Head-to-head: full meeting history between any two players =====
 function headToHeadData(idA,idB,nameA,nameB){
   const meetings=[];
-  // Longest possible history: every archived tournament (official and
-  // friendly) plus the live tournament, matching by id OR by name so
-  // meetings survive a member being deleted and re-added with a new id.
+  // Longest possible OFFICIAL history: every official archived tournament
+  // plus the live one when official; friendlies are excluded. Matching by
+  // id OR by name so meetings survive a member being re-added with a new id.
   const isPlayer=(p,id,name)=>String(p?.id)===String(id)||(!!name&&p?.name===name);
-  const sources=[...(appState.archive||[])];
-  if(appState.current){
+  const sources=(appState.archive||[]).filter(t=>t.isOfficial!==false);
+  if(appState.current&&appState.current.isOfficial!==false){
     sources.push({name:(appState.current.name||"بطولة جارية")+" · جارية الآن",
       finishedAt:new Date().toISOString(),
       ratingMatches:completedRatingMatches(appState.current)});
@@ -5664,7 +5664,7 @@ function headToHeadHtml(){
   const olderMeetings=d.meetings.slice(5).map(meetingRow).join("");
   return `<section class="card h2h-card" aria-label="سجل المواجهات المباشرة">
     <div class="friday-head"><div>
-      <p class="friday-overline">عزبة · الندية</p>
+      <p class="friday-overline">عزبة · الندية · الرسمية فقط</p>
       <h2>المواجهات المباشرة ⚔️</h2>
     </div></div>
     <div class="h2h-pickers">

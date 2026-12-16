@@ -669,7 +669,7 @@
 <link rel="stylesheet" href="identity-v3.css?v=identity-20261216">
 <link rel="stylesheet" href="player-cards-v1.css?v=cards-20261216">
 <link rel="stylesheet" href="theme-sunset.css?v=sunset-20261216">
-<link rel="stylesheet" href="effects-v1.css?v=h2h-20261216">
+<link rel="stylesheet" href="effects-v1.css?v=h2h-long-20261216">
 </head>
 <body>
   <div class="floodlight-glow"></div>
@@ -5582,14 +5582,26 @@ async function shareNightSummary(){
 window.shareNightSummary=shareNightSummary;
 
 // ===== Head-to-head: full meeting history between any two players =====
-function headToHeadData(idA,idB){
+function headToHeadData(idA,idB,nameA,nameB){
   const meetings=[];
-  (appState.archive||[]).forEach(t=>{
+  // Longest possible history: every archived tournament (official and
+  // friendly) plus the live tournament, matching by id OR by name so
+  // meetings survive a member being deleted and re-added with a new id.
+  const isPlayer=(p,id,name)=>String(p?.id)===String(id)||(!!name&&p?.name===name);
+  const sources=[...(appState.archive||[])];
+  if(appState.current){
+    sources.push({name:(appState.current.name||"بطولة جارية")+" · جارية الآن",
+      finishedAt:new Date().toISOString(),
+      ratingMatches:completedRatingMatches(appState.current)});
+  }
+  sources.forEach(t=>{
     (t.ratingMatches||[]).forEach(m=>{
-      const pair=[String(m.a?.id),String(m.b?.id)];
-      if(!pair.includes(String(idA))||!pair.includes(String(idB))||String(idA)===String(idB))return;
+      if(String(idA)===String(idB))return;
+      const aFirst=isPlayer(m.a,idA,nameA)&&isPlayer(m.b,idB,nameB);
+      const bFirst=isPlayer(m.a,idB,nameB)&&isPlayer(m.b,idA,nameA);
+      if(!aFirst&&!bFirst)return;
       if(!Number.isInteger(m.scoreA)||!Number.isInteger(m.scoreB))return;
-      const aIsFirst=String(m.a.id)===String(idA);
+      const aIsFirst=aFirst;
       meetings.push({
         tournament:t.name||"بطولة عزبة", finishedAt:t.finishedAt||"",
         goalsA:aIsFirst?m.scoreA:m.scoreB, goalsB:aIsFirst?m.scoreB:m.scoreA,
@@ -5618,8 +5630,11 @@ function headToHeadData(idA,idB){
     const diff=Math.abs(m.goalsA-m.goalsB);
     return !best||diff>best.diff?{...m,diff}:best;
   },null);
+  const dated=meetings.filter(m=>m.finishedAt);
   return {meetings,winsA,winsB,draws,goalsA,goalsB,streak,biggest,
-          knockouts:meetings.filter(m=>m.knockout).length};
+          knockouts:meetings.filter(m=>m.knockout).length,
+          firstAt:dated.length?dated[dated.length-1].finishedAt:null,
+          lastAt:dated.length?dated[0].finishedAt:null};
 }
 
 function headToHeadHtml(){
@@ -5631,12 +5646,12 @@ function headToHeadHtml(){
   const idB=String(pool.some(m=>String(m.id)===String(state.b)&&String(m.id)!==idA)?state.b
     :(rated.find(p=>String(p.id)!==idA)?.id||pool.find(m=>String(m.id)!==idA).id));
   const nameOf=id=>pool.find(m=>String(m.id)===String(id))?.name||"—";
-  const d=headToHeadData(idA,idB);
+  const d=headToHeadData(idA,idB,nameOf(idA),nameOf(idB));
   const options=selected=>pool.map(m=>
     `<option value="${escapeHtml(String(m.id))}" ${String(m.id)===String(selected)?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
   const leader=d.winsA===d.winsB?"التعادل سيد الموقف ⚖️"
     :`الأفضلية لـ ${escapeHtml(nameOf(d.winsA>d.winsB?idA:idB))} 🔥`;
-  const lastFive=d.meetings.slice(0,5).map(m=>{
+  const meetingRow=m=>{
     const date=m.finishedAt?new Intl.DateTimeFormat("ar-OM",{timeZone:"Asia/Muscat",day:"numeric",month:"long"})
       .format(new Date(m.finishedAt)):"";
     return `<div class="h2h-meeting">
@@ -5644,7 +5659,9 @@ function headToHeadHtml(){
       <strong dir="ltr">${m.goalsA} - ${m.goalsB}</strong>
       ${m.pens?`<small>ترجيح <span dir="ltr">${m.pens.a} - ${m.pens.b}</span></small>`:""}
     </div>`;
-  }).join("");
+  };
+  const lastFive=d.meetings.slice(0,5).map(meetingRow).join("");
+  const olderMeetings=d.meetings.slice(5).map(meetingRow).join("");
   return `<section class="card h2h-card" aria-label="سجل المواجهات المباشرة">
     <div class="friday-head"><div>
       <p class="friday-overline">عزبة · الندية</p>
@@ -5665,6 +5682,7 @@ function headToHeadHtml(){
         <p class="h2h-leader">${leader}</p>
         <div class="h2h-facts">
           <span>تقابلا <b>${d.meetings.length}</b> مرة</span>
+          ${d.firstAt?`<span>منذ <b>${new Intl.DateTimeFormat("ar-OM",{timeZone:"Asia/Muscat",month:"long",year:"numeric"}).format(new Date(d.firstAt))}</b></span>`:""}
           <span>الأهداف <b dir="ltr">${d.goalsA} - ${d.goalsB}</b></span>
           ${d.knockouts?`<span>منها <b>${d.knockouts}</b> إقصائية</span>`:""}
           ${d.streak.count>=2?`<span>سلسلة حالية: <b>${d.streak.count}</b> انتصارات لـ ${escapeHtml(nameOf(d.streak.side==="A"?idA:idB))} 🔥</span>`:""}
@@ -5672,6 +5690,7 @@ function headToHeadHtml(){
         </div>
         <h3 class="h2h-last-title">آخر المواجهات</h3>
         <div class="h2h-meetings">${lastFive}</div>
+        ${olderMeetings?`<details class="h2h-older"><summary>كل المواجهات الأقدم (${d.meetings.length-5})</summary><div class="h2h-meetings">${olderMeetings}</div></details>`:""}
         <button class="cta-btn" type="button" onclick="shareHeadToHead()">📸 مشاركة كبوستر</button>
         <p id="h2h-share-note" class="friday-note" role="status"></p>`}
   </section>`;
@@ -5690,7 +5709,7 @@ window.shareHeadToHead=async function(){
   if(!idA||!idB||idA==="undefined"||idB==="undefined")return;
   const nameOf=id=>pool.find(m=>String(m.id)===String(id))?.name||"—";
   const nameA=nameOf(idA),nameB=nameOf(idB);
-  const d=headToHeadData(idA,idB);
+  const d=headToHeadData(idA,idB,nameOf(idA),nameOf(idB));
   const status=document.getElementById("h2h-share-note");
 
   // Poster canvas, story size, sunset identity

@@ -123,3 +123,6 @@ body.ezfx-enter .card:nth-of-type(4){animation-delay:.18s}
 .h2h-meeting strong{font-family:'Cairo',sans-serif;font-size:21px;color:#ffb26b}
 .h2h-meeting small{color:#3ddc97}
 .h2h-card .cta-btn{width:100%}
+.h2h-older{margin:-6px 0 16px}
+.h2h-older summary{cursor:pointer;color:#ffb26b;font-weight:800;padding:8px 2px}
+.h2h-older .h2h-meetings{margin-top:8px}

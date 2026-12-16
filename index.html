@@ -5672,7 +5672,7 @@ function headToHeadHtml(){
         </div>
         <h3 class="h2h-last-title">آخر المواجهات</h3>
         <div class="h2h-meetings">${lastFive}</div>
-        <button class="cta-btn" type="button" onclick="shareHeadToHead()">مشاركة سجل المواجهات</button>
+        <button class="cta-btn" type="button" onclick="shareHeadToHead()">📸 مشاركة كبوستر</button>
         <p id="h2h-share-note" class="friday-note" role="status"></p>`}
   </section>`;
 }
@@ -5689,14 +5689,92 @@ window.shareHeadToHead=async function(){
   const idB=pool.some(m=>m.id===state.b&&m.id!==idA)?state.b:rated.find(p=>p.id!==idA)?.id;
   if(!idA||!idB)return;
   const nameOf=id=>pool.find(m=>m.id===id)?.name||"—";
+  const nameA=nameOf(idA),nameB=nameOf(idB);
   const d=headToHeadData(idA,idB);
-  const text=`⚔️ المواجهات المباشرة في دوري أبطال العزبة\n${nameOf(idA)} ضد ${nameOf(idB)}\nالفوز: ${d.winsA} - ${d.winsB} · التعادل: ${d.draws}\nالأهداف: ${d.goalsA} - ${d.goalsB} في ${d.meetings.length} مواجهة`;
   const status=document.getElementById("h2h-share-note");
+
+  // Poster canvas, story size, sunset identity
+  const canvas=document.createElement("canvas");
+  canvas.width=1080;canvas.height=1920;
+  const g=canvas.getContext("2d");if(!g)return;
+  const bg=g.createLinearGradient(0,0,0,1920);
+  bg.addColorStop(0,"#2b1230");bg.addColorStop(.55,"#1d0c26");bg.addColorStop(1,"#160a1e");
+  g.fillStyle=bg;g.fillRect(0,0,1080,1920);
+  const glow=g.createRadialGradient(540,-120,60,540,-120,780);
+  glow.addColorStop(0,"rgba(255,138,92,.5)");glow.addColorStop(1,"rgba(255,138,92,0)");
+  g.fillStyle=glow;g.fillRect(0,0,1080,920);
+  g.textBaseline="middle";
+  const SUNSET="#ff8a5c",LIGHT="#ffb26b",IVORY="#ffe9d6",MUT="#c9a7b8",GREEN="#3ddc97";
+  function text(t,x,y,size,color=IVORY,align="center",dir="rtl"){
+    g.direction=dir;g.textAlign=align;g.fillStyle=color;
+    g.font="900 "+size+"px Cairo, Tajawal, Arial, sans-serif";
+    g.fillText(t,x,y,920);
+  }
+  function card(y,h){
+    g.fillStyle="rgba(43,18,48,.88)";
+    g.strokeStyle="rgba(255,138,92,.4)";g.lineWidth=2;
+    g.beginPath();g.roundRect(64,y,952,h,40);g.fill();g.stroke();
+  }
+  text("دوري أبطال العزبة",540,92,38,SUNSET);
+  text("المواجهات المباشرة ⚔️",540,182,84,IVORY);
+  g.fillStyle=SUNSET;g.beginPath();g.roundRect(450,252,180,8,4);g.fill();
+
+  // Versus hero
+  card(300,520);
+  text(nameA,300,430,64,IVORY);
+  text(nameB,780,430,64,IVORY);
+  text("ضد",540,430,44,SUNSET);
+  text(String(d.winsA),300,610,170,d.winsA>=d.winsB?LIGHT:MUT,"center","ltr");
+  text(String(d.winsB),780,610,170,d.winsB>=d.winsA?LIGHT:MUT,"center","ltr");
+  text("فوز",300,730,36,MUT);text("فوز",780,730,36,MUT);
+  text(d.draws+" تعادل",540,610,46,IVORY);
+  const leader=d.winsA===d.winsB?"التعادل سيد الموقف ⚖️"
+    :"الأفضلية لـ "+(d.winsA>d.winsB?nameA:nameB)+" 🔥";
+  text(leader,540,886,48,LIGHT);
+
+  // Facts
+  card(956,270);
+  text("تقابلا "+d.meetings.length+" مرة · الأهداف "+d.goalsA+" - "+d.goalsB,540,1046,44,IVORY);
+  const fact2=[
+    d.knockouts?d.knockouts+" مواجهة إقصائية":null,
+    d.streak.count>=2?"سلسلة "+d.streak.count+" انتصارات لـ "+(d.streak.side==="A"?nameA:nameB):null,
+  ].filter(Boolean).join(" · ");
+  if(fact2)text(fact2,540,1132,38,GREEN);
+  if(d.biggest&&d.biggest.diff>=3)
+    text("أكبر فوز: "+d.biggest.goalsA+" - "+d.biggest.goalsB+" في "+d.biggest.tournament,540,1204,36,MUT);
+
+  // Last meetings
+  card(1262,400);
+  text("آخر المواجهات",540,1330,42,LIGHT);
+  d.meetings.slice(0,4).forEach((m,i)=>{
+    const y=1426+i*66;
+    text(m.tournament,880,y,32,MUT,"right");
+    text(m.goalsA+" - "+m.goalsB,300,y,40,SUNSET,"center","ltr");
+  });
+  if(!d.meetings.length)text("ما تقابلا بعد — أول مواجهة تكتب التاريخ",540,1440,38,MUT);
+
+  g.fillStyle=SUNSET;g.beginPath();g.roundRect(64,1712,952,118,36);g.fill();
+  text("الجمعة الجاية… من يكسّر الثاني؟",540,1772,50,"#2b1206");
+  text("سجل المواجهات من أرشيف دوري أبطال العزبة",540,1884,30,MUT);
+
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  if(!blob)return;
+  const file=new File([blob],"ezpa-head-to-head.png",{type:"image/png"});
+  const shareText="⚔️ "+nameA+" ضد "+nameB+" — الفوز "+d.winsA+" - "+d.winsB+" والتعادل "+d.draws+" في دوري أبطال العزبة";
   try{
-    if(typeof navigator.share==="function")await navigator.share({title:"المواجهات المباشرة | عزبة",text});
-    else if(navigator.clipboard){await navigator.clipboard.writeText(text);if(status)status.textContent="نُسخ سجل المواجهات.";}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:"المواجهات المباشرة | عزبة",text:shareText});
+      if(status)status.textContent="تمت مشاركة بوستر المواجهات 📸";
+      return;
+    }
+    throw new Error("file-share-unsupported");
   }catch(error){
-    if(error?.name!=="AbortError"&&status)status.textContent="لم تكتمل المشاركة.";
+    if(error?.name==="AbortError")return;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=file.name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    if(status)status.textContent="حُفظ بوستر المواجهات كصورة، شاركه من صورك 📸";
   }
 };
 

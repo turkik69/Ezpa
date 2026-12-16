@@ -1,7 +1,8 @@
 -- EZPA Thursday attendance reminder
 -- Run ONCE in Supabase Dashboard -> SQL Editor -> New query -> Run.
--- Sends a push every Thursday 18:00 Asia/Muscat (14:00 UTC) to members
+-- Sends a push every Thursday 20:00 Asia/Muscat (16:00 UTC) to members
 -- who have not confirmed attendance yet (guests excluded).
+-- If everyone has confirmed, nothing is sent.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
@@ -11,7 +12,7 @@ where exists (select 1 from cron.job where jobname = 'ezpa-thursday-reminder');
 
 select cron.schedule(
   'ezpa-thursday-reminder',
-  '0 14 * * 4',
+  '0 16 * * 4',
   $job$
   with pending_members as (
     select jsonb_agg(id) as member_ids from public.ezba_league_members
@@ -38,5 +39,5 @@ select cron.schedule(
   $job$
 );
 
--- Verify: should list the job with schedule '0 14 * * 4'
+-- Verify: should list the job with schedule '0 16 * * 4'
 select jobname, schedule, active from cron.job where jobname = 'ezpa-thursday-reminder';

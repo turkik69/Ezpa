@@ -5586,10 +5586,10 @@ function headToHeadData(idA,idB){
   const meetings=[];
   (appState.archive||[]).forEach(t=>{
     (t.ratingMatches||[]).forEach(m=>{
-      const pair=[m.a?.id,m.b?.id];
-      if(!pair.includes(idA)||!pair.includes(idB)||idA===idB)return;
+      const pair=[String(m.a?.id),String(m.b?.id)];
+      if(!pair.includes(String(idA))||!pair.includes(String(idB))||String(idA)===String(idB))return;
       if(!Number.isInteger(m.scoreA)||!Number.isInteger(m.scoreB))return;
-      const aIsFirst=m.a.id===idA;
+      const aIsFirst=String(m.a.id)===String(idA);
       meetings.push({
         tournament:t.name||"بطولة عزبة", finishedAt:t.finishedAt||"",
         goalsA:aIsFirst?m.scoreA:m.scoreB, goalsB:aIsFirst?m.scoreB:m.scoreA,
@@ -5627,13 +5627,13 @@ function headToHeadHtml(){
   if(pool.length<2)return "";
   const rated=officialPlayerRatings(appState.archive||[],null,members);
   const state=window.__h2h||{};
-  const idA=pool.some(m=>m.id===state.a)?state.a:(rated[0]?.id||pool[0].id);
-  const idB=pool.some(m=>m.id===state.b&&m.id!==idA)?state.b
-    :(rated.find(p=>p.id!==idA)?.id||pool.find(m=>m.id!==idA).id);
-  const nameOf=id=>pool.find(m=>m.id===id)?.name||"—";
+  const idA=String(pool.some(m=>String(m.id)===String(state.a))?state.a:(rated[0]?.id||pool[0].id));
+  const idB=String(pool.some(m=>String(m.id)===String(state.b)&&String(m.id)!==idA)?state.b
+    :(rated.find(p=>String(p.id)!==idA)?.id||pool.find(m=>String(m.id)!==idA).id));
+  const nameOf=id=>pool.find(m=>String(m.id)===String(id))?.name||"—";
   const d=headToHeadData(idA,idB);
   const options=selected=>pool.map(m=>
-    `<option value="${escapeHtml(m.id)}" ${m.id===selected?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
+    `<option value="${escapeHtml(String(m.id))}" ${String(m.id)===String(selected)?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
   const leader=d.winsA===d.winsB?"التعادل سيد الموقف ⚖️"
     :`الأفضلية لـ ${escapeHtml(nameOf(d.winsA>d.winsB?idA:idB))} 🔥`;
   const lastFive=d.meetings.slice(0,5).map(m=>{
@@ -5685,10 +5685,10 @@ window.shareHeadToHead=async function(){
   const pool=members.filter(m=>!m.is_guest);
   const state=window.__h2h||{};
   const rated=officialPlayerRatings(appState.archive||[],null,members);
-  const idA=pool.some(m=>m.id===state.a)?state.a:rated[0]?.id;
-  const idB=pool.some(m=>m.id===state.b&&m.id!==idA)?state.b:rated.find(p=>p.id!==idA)?.id;
-  if(!idA||!idB)return;
-  const nameOf=id=>pool.find(m=>m.id===id)?.name||"—";
+  const idA=String(pool.some(m=>String(m.id)===String(state.a))?state.a:rated[0]?.id);
+  const idB=String(pool.some(m=>String(m.id)===String(state.b)&&String(m.id)!==idA)?state.b:rated.find(p=>String(p.id)!==idA)?.id);
+  if(!idA||!idB||idA==="undefined"||idB==="undefined")return;
+  const nameOf=id=>pool.find(m=>String(m.id)===String(id))?.name||"—";
   const nameA=nameOf(idA),nameB=nameOf(idB);
   const d=headToHeadData(idA,idB);
   const status=document.getElementById("h2h-share-note");

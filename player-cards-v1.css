@@ -1,0 +1,107 @@
+/* EZPA Player Cards v1 — FUT-style cards built from the existing
+   player-ratings list. Presentation only: reads rendered rating rows,
+   never writes data or changes rating logic. Removing this file +
+   player-cards-v1.js fully reverts the feature. */
+
+.ezpc-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:14px;margin:16px 0 6px;
+}
+.rating-list.ezpc-source{position:absolute!important;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+
+.ezpc-card{
+  --ezpc-a:#8a5a2b;--ezpc-b:#c98d4b;--ezpc-ink:#2a1806;--ezpc-soft:rgba(42,24,6,.72);
+  position:relative;border:0;cursor:pointer;text-align:right;width:100%;
+  aspect-ratio:3/4.1;border-radius:20px;padding:16px;color:var(--ezpc-ink);
+  font-family:'Tajawal',sans-serif;overflow:hidden;isolation:isolate;
+  background:
+    radial-gradient(circle at 88% -8%,rgba(255,255,255,.5),transparent 42%),
+    linear-gradient(160deg,var(--ezpc-b),var(--ezpc-a) 62%,var(--ezpc-b));
+  box-shadow:0 18px 36px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.45),inset 0 -14px 28px rgba(0,0,0,.16);
+  transition:transform .22s ease,box-shadow .22s ease;
+}
+.ezpc-card:hover{transform:translateY(-4px) rotate(-.4deg)}
+.ezpc-card:active{transform:scale(.98)}
+.ezpc-card::before{
+  content:"";position:absolute;width:190px;height:190px;border-radius:50%;
+  border:26px solid rgba(255,255,255,.16);left:-95px;top:-95px;z-index:-1;
+}
+.ezpc-card::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.42) 48%,transparent 62%);
+  transform:translateX(130%);transition:transform .8s ease;
+}
+.ezpc-card:hover::after,.ezpc-card:focus-visible::after{transform:translateX(-130%)}
+
+.ezpc-card.tier-bronze{--ezpc-a:#7c4a21;--ezpc-b:#c98d4b;--ezpc-ink:#2a1806}
+.ezpc-card.tier-silver{--ezpc-a:#8d9cae;--ezpc-b:#e6edf5;--ezpc-ink:#16222f;--ezpc-soft:rgba(22,34,47,.7)}
+.ezpc-card.tier-gold{--ezpc-a:#b97a12;--ezpc-b:#ffd36b;--ezpc-ink:#241703;--ezpc-soft:rgba(36,23,3,.72)}
+.ezpc-card.tier-legend{
+  --ezpc-a:#07111f;--ezpc-b:#1b3358;--ezpc-ink:#ffdf8c;--ezpc-soft:rgba(255,223,140,.78);
+  border:1px solid rgba(255,200,87,.65);
+  background:
+    radial-gradient(circle at 85% -8%,rgba(255,200,87,.42),transparent 45%),
+    radial-gradient(circle at 0% 108%,rgba(50,213,131,.22),transparent 46%),
+    linear-gradient(160deg,#16294a,#07111f 62%,#102544);
+  box-shadow:0 20px 42px rgba(0,0,0,.42),0 0 26px rgba(255,200,87,.18),inset 0 1px rgba(255,255,255,.18);
+}
+
+.ezpc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ezpc-overall{font-family:'Cairo','Tajawal',sans-serif;font-size:44px;line-height:.95;font-weight:900;font-variant-numeric:tabular-nums}
+.ezpc-tier{font-size:11px;font-weight:900;letter-spacing:.3px;margin-top:3px}
+.ezpc-rank{
+  min-width:30px;height:30px;padding:0 7px;border-radius:10px;display:grid;place-items:center;
+  background:rgba(0,0,0,.16);font-family:'Cairo',sans-serif;font-weight:900;font-size:14px;
+}
+.tier-legend .ezpc-rank{background:rgba(255,200,87,.18);border:1px solid rgba(255,200,87,.4)}
+.ezpc-crown{font-size:18px;line-height:1;text-align:center;margin-top:2px}
+.ezpc-avatar{
+  width:74px;height:74px;margin:14px auto 8px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.42);
+  font-family:'Cairo',sans-serif;font-size:30px;font-weight:900;overflow:hidden;
+  box-shadow:0 12px 24px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.5);
+}
+.ezpc-avatar img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 5px 8px rgba(0,0,0,.3))}
+.ezpc-name{
+  text-align:center;font-family:'Cairo','Tajawal',sans-serif;font-size:19px;font-weight:900;
+  line-height:1.25;overflow-wrap:anywhere;
+}
+.ezpc-club{text-align:center;font-size:11px;font-weight:800;color:var(--ezpc-soft);margin-top:2px;min-height:15px}
+.ezpc-divider{height:1px;background:currentColor;opacity:.28;margin:11px 4px}
+.ezpc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.ezpc-stats b{display:block;font-family:'Cairo',sans-serif;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.ezpc-stats span{font-size:10px;font-weight:800;color:var(--ezpc-soft)}
+.ezpc-foot{
+  display:flex;justify-content:space-between;align-items:center;margin-top:11px;
+  font-size:10.5px;font-weight:900;color:var(--ezpc-soft);
+}
+.ezpc-delta.up{color:#0b6b3a}.tier-legend .ezpc-delta.up{color:#5eeaa0}
+.ezpc-delta.down{color:#9c1f2e}.tier-legend .ezpc-delta.down{color:#ff8f9b}
+
+/* Enlarged card modal */
+.ezpc-backdrop{
+  position:fixed;inset:0;z-index:9999;background:rgba(3,8,16,.78);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  display:grid;place-items:center;padding:20px;
+}
+.ezpc-modal{width:min(330px,92vw);animation:ezpcPop .3s ease both}
+.ezpc-modal .ezpc-card{cursor:default}
+.ezpc-close{
+  width:100%;min-height:48px;margin-top:14px;border:0;border-radius:14px;cursor:pointer;
+  background:linear-gradient(135deg,#ffdf8c,#ffc857);color:#241703;
+  font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:16px;
+}
+@keyframes ezpcPop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+
+@media (max-width:480px){
+  .ezpc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ezpc-card{padding:13px;border-radius:17px}
+  .ezpc-overall{font-size:36px}
+  .ezpc-avatar{width:62px;height:62px;margin-top:10px}
+  .ezpc-avatar img{width:48px;height:48px}
+  .ezpc-name{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ezpc-card,.ezpc-card::after{transition:none!important}
+  .ezpc-modal{animation:none!important}
+}
